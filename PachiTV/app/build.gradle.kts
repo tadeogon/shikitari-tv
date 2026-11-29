@@ -11,8 +11,8 @@ android {
         applicationId = "com.pachi.tv"
         minSdk = 22
         targetSdk = 35
-        versionCode = 54
-        versionName = "1.53"
+        versionCode = 56
+        versionName = "1.55"
     }
 
     // Dos versiones del mismo launcher: la tuya y la del trabajo.

@@ -484,6 +484,7 @@ private class Ecualizador(context: Context) : View(context) {
             val x = i * 2 * ancho
             canvas.drawRoundRect(x, height - alto, x + ancho, height.toFloat(), ancho / 2, ancho / 2, pincel)
         }
-        if (sonando) postInvalidateOnAnimation()
+        // 12 cuadros por segundo alcanzan para las barritas; a 60 la tele redibujaba sin parar mientras sonaba música.
+        if (sonando) postInvalidateDelayed(80)
     }
 }

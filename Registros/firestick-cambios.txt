@@ -304,3 +304,8 @@ NOTA      después de instalar, si queda arriba la pantalla de Amazon, Inicio no
 INSTALADA com.pachi.tv 1.53 (versionCode 54) en Chromecast -> Success (estaba la 1.51); servicio Inicio activo
 INSTALADA Shikitari Instalador 4.3 (versionCode 27) en el celular -> Success (estaba la 4.2), lleva Ziota/Solari 1.53
 APKs/     Pachi-TV, Solari-TV y Shikitari-Instalador actualizados
+INSTALADA com.pachi.tv 1.54 (versionCode 55) en Fire Stick 192.168.100.68 -> Success, servicio Inicio activo (estaba la 1.53)
+CAMBIO    al volver al Inicio ya no se vuelven a leer todas las apps ni a rearmar logos y fondo (se sueltan solo si la tele pide memoria). Barritas de la música a 12 cuadros/s
+PRUEBA    vuelta a Ziota (am start -W): antes 849 / 674 / 716 ms, después 134 / 126 / 90 ms (desde ES File Explorer; Ajustes de Amazon rebota solo a Ziota y no sirve para medir)
+INSTALADA com.pachi.tv 1.55 (versionCode 56) en Chromecast 192.168.100.2 -> Success, servicio Inicio activo (estaba la 1.53). Fondos Prisma, Seda negra y Vino liquido nuevos en mejor calidad (fotos verticales giradas, 1672x941)
+APKs/     Pachi-TV y Solari-TV 1.55 y Shikitari Instalador 4.4 (versionCode 28, lleva Ziota/Solari 1.55) compilados y copiados; falta instalar en celular y Fire Stick

@@ -287,6 +287,30 @@ class MainActivity : Activity() {
         recibirPcs(intent)
         recibirConfiguracion(intent)
         Informes.instalar(this)
+        // Si se instala, borra o actualiza una app, la lista se vuelve a leer al volver a Ziota.
+        val cambios = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(appsCambiaron, cambios, RECEIVER_EXPORTED)
+        else registerReceiver(appsCambiaron, cambios)
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(appsCambiaron) } catch (e: Exception) {}
+        super.onDestroy()
+    }
+
+    /** false = hay que volver a leer la lista de apps (se instaló o se borró alguna, o se soltó por memoria). */
+    private var appsAlDia = false
+    private val appsCambiaron = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            appsAlDia = false
+            i.data?.schemeSpecificPart?.let { recortes.remove(it) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -314,7 +338,9 @@ class MainActivity : Activity() {
         adelante = true
         vitrina?.arrancarVideo()
         asegurarServicioInicio()
-        cargarApps()
+        // Volver a leer todas las apps (banners, íconos) en cada Inicio trababa el Fire Stick hasta 1 segundo:
+        // ahora solo se lee si cambió algo o si la tele pidió memoria.
+        if (!appsAlDia || apps.isEmpty()) cargarApps()
         Clima.guardado(this)?.let { pintarClima(it) }
         Clima.actualizar(this) { clima -> runOnUiThread { pintarClima(clima) } }
         isla.iniciar()
@@ -342,9 +368,9 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Con otra app adelante, Ziota suelta las tarjetas, los logos grandes y la lista de apps:
-     * en el Fire Stick la memoria es poca y la app que se está usando la necesita más.
-     * Al volver, onResume arma todo de nuevo (ya lo hacía siempre).
+     * Con otra app adelante, Ziota suelta las tarjetas y los logos grandes. La lista de apps, los logos recortados
+     * y el fondo se guardan (rearmarlos en cada Inicio era lo que más trababa el Fire Stick): se sueltan
+     * solo si la tele avisa que le falta memoria (onTrimMemory).
      */
     override fun onStop() {
         super.onStop()
@@ -358,9 +384,18 @@ class MainActivity : Activity() {
         destacada.setImageDrawable(null)
         destacadaActual = null
         imagenDeFondo = null
-        apps = emptyList()
-        recortes.clear()
-        fondo.soltar()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // MODERATE o más: Ziota está atrás y la tele se está quedando sin memoria. Se suelta todo.
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE && !adelante) {
+            apps = emptyList()
+            appsAlDia = false
+            recortes.clear()
+            fondo.soltar()
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -1285,6 +1320,7 @@ class MainActivity : Activity() {
             }
         }
         apps = encontradas.values.sortedBy { it.label.lowercase() }
+        appsAlDia = true
 
         if (!prefs.getBoolean("iniciado", false)) {
             guardarLista(FAV, favoritasIniciales.filter { p -> apps.any { it.pkg == p } })
