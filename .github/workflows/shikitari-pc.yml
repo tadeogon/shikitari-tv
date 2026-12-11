@@ -1,0 +1,37 @@
+# Arma Shikitari PC (la app de escritorio para Windows) y deja el .exe para bajar.
+name: Shikitari PC
+
+on:
+  push:
+    paths:
+      - "ShikitariPC/**"
+      - ".github/workflows/shikitari-pc.yml"
+  workflow_dispatch:
+
+jobs:
+  compilar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Bajar scrcpy (ver la tele) para meterlo adentro
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ShikitariPC/herramientas
+          gh release download --repo Genymobile/scrcpy --pattern "scrcpy-win64-*.zip" --output ShikitariPC/herramientas/scrcpy.zip
+          gh release view --repo Genymobile/scrcpy --json tagName --jq .tagName
+
+      - name: Compilar
+        run: dotnet publish ShikitariPC/ShikitariPC.csproj -c Release -o ShikitariPC/publicar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ShikitariPC
+          path: ShikitariPC/publicar/ShikitariPC.exe
+          retention-days: 30

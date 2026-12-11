@@ -55,6 +55,16 @@ Lleva los APK de Ziota/Solari adentro en `app/src/main/assets/`.
 | `ui/Memoria.kt` | Memoria de la tele |
 | `ui/Tema.kt`, `ui/Componentes.kt`, `ui/Comun.kt`, `ui/Iconos.kt`, `ui/Vidrio.kt`, `ui/Fondo.kt` | Colores, botones, piezas comunes, íconos |
 
+## App de la PC — Shikitari PC (`ShikitariPC/`)
+App de Windows (C#, WinForms, .NET 8) que trae scrcpy + adb adentro. La arma `.github/workflows/shikitari-pc.yml`.
+
+| Archivo | Qué hace |
+|---|---|
+| `Ventana.cs` | Pantalla principal: teles, conectar, ver la tele, instalar, control remoto, apps, captura |
+| `Adb.cs` | Saca scrcpy/adb a `%LOCALAPPDATA%\ShikitariPC` y los ejecuta |
+| `Teles.cs` | Teles guardadas (`%APPDATA%\ShikitariPC\teles.json`) |
+| `Program.cs` | Arranque |
+
 ## Shikitari TV — launcher viejo (`MiLauncherTV/`, v1.4)
 Código: `MiLauncherTV/app/src/main/java/com/milauncher/tv/` (`MainActivity.kt`, `Protector.kt`, `Portada.kt`,
 `InicioService.kt`, `BotonInicioService.kt`, `Tema.kt`). Casi no se toca.
