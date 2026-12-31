@@ -1,16 +1,11 @@
 package com.shikitari.instalador.ui
 
-import android.content.Context
-import android.net.wifi.WifiManager
-import android.util.Log
+import io.github.muntashirakon.adb.Canales
 import com.shikitari.instalador.ConexionTv
 import io.github.muntashirakon.adb.AdbStream
-import io.github.muntashirakon.adb.Canales
 import java.io.IOException
 import java.io.OutputStream
-import java.net.InetAddress
 import java.util.concurrent.Executors
-import java.util.concurrent.Future
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -25,8 +20,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Mientras está abierto, cada unos segundos se le dice que el celular sigue ahí: si el Wi-Fi los deja incomunicados, el
  * ayudante se da cuenta y lo destraba desde la tele (ver Mando.kt, en Ziota).
  */
-class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
-    private class Abierto(val tele: String, val canal: AdbStream, val salida: OutputStream, val sabeSoltar: Boolean)
+class MandoRapido(private val tv: ConexionTv) {
+    private class Abierto(val tele: String, val canal: AdbStream, val salida: OutputStream)
 
     @Volatile private var abierto: Abierto? = null
     // Se abre por atrás: con la tele recién prendida tarda, y mientras tanto las teclas van por el comando común.
@@ -60,9 +55,8 @@ class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
         try {
             // trap: al cerrarse la conexión la tele mata lo que se abrió por ella, y Mando tiene algo que hacer después.
             val c = tv.abrirCanal("P=\$(pm path com.pachi.tv | head -n 1 | cut -d: -f2); [ -n \"\$P\" ] && trap '' HUP && CLASSPATH=\$P exec app_process /system/bin com.pachi.tv.Mando ${tv.miDireccion}")
-            val saludo = saludo(c)
-            if (saludo != null) {
-                abierto = Abierto(ip, c, c.openOutputStream(), SOLTAR in saludo)
+            if (contesta(c)) {
+                abierto = Abierto(ip, c, c.openOutputStream())
                 noAndaEn = ""
                 espera = 0
             } else {
@@ -78,26 +72,23 @@ class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
 
     private fun ahora() = System.nanoTime() / 1_000_000
 
-    /** El ayudante saluda con «listo» cuando puede recibir teclas, y desde Ziota 2.0.6 agrega que sabe [SOLTAR]. */
-    private fun saludo(c: AdbStream) = leer(c, Regex("listo[^\n]*\n"), 12_000)
-
-    /** Espera un renglón de la tele, como mucho [tope] milisegundos. */
-    private fun leer(c: AdbStream, renglon: Regex, tope: Long): String? {
+    /** El ayudante saluda con «listo» cuando puede recibir teclas. */
+    private fun contesta(c: AdbStream): Boolean {
         val tarea = Executors.newSingleThreadExecutor()
         return try {
-            tarea.submit<String?> {
+            tarea.submit<Boolean> {
                 val entrada = Canales.entrada(c)
                 val texto = StringBuilder()
                 val trozo = ByteArray(256)
-                while (texto.length < 20_000 && !texto.contains(renglon)) {
+                while (texto.length < 2000 && !texto.contains("listo")) {
                     val n = entrada.read(trozo)
                     if (n < 0) break
                     texto.append(String(trozo, 0, n))
                 }
-                renglon.find(texto)?.value
-            }.get(tope, TimeUnit.MILLISECONDS)
+                texto.contains("listo")
+            }.get(12, TimeUnit.SECONDS)
         } catch (e: Exception) {
-            null
+            false
         } finally {
             tarea.shutdownNow()
         }
@@ -116,39 +107,6 @@ class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
         false
     }
 
-    private var viendoA = ""
-    private var alTerminar: Future<*>? = null
-
-    /**
-     * Mientras llega la imagen de la tele [ip], se mandan tanto que el celular arma con ella un enlace directo de Wi-Fi, sin
-     * el router en el medio (TDLS). Cuando la imagen termina (null) lo deja abierto más de un minuto, y como ya se duerme de
-     * a ratos, una parte de lo que se mandan no llega. Por eso lo sueltan los dos a la vez apenas termina. Antes no sirve:
-     * con la imagen andando lo vuelve a armar en un segundo. Y si lo suelta uno solo, el otro le sigue hablando por ahí.
-     */
-    @Synchronized
-    fun viendo(ip: String?) {
-        if (ip == null || ip == viendoA) alTerminar?.cancel(false)
-        if (ip != null) { viendoA = ip; return }
-        val tele = viendoA.ifEmpty { return }
-        alTerminar = try { hilo.schedule({ soltarEnlace(tele) }, CALMA, TimeUnit.MILLISECONDS) } catch (e: RejectedExecutionException) { null }
-    }
-
-    /** Primero la tele, que contesta si pudo. Recién ahí el celular: si ella no puede, queda como está. */
-    private fun soltarEnlace(ip: String) {
-        val a = sirve(ip)?.takeIf { it.sabeSoltar } ?: return
-        val desde = ahora()
-        if (!escribir(a, SOLTAR)) return
-        val dijo = leer(a.canal, Regex("(soltado|no se pudo)[^\n]*\n"), 1500)
-        Log.i("Enlace", "La tele dijo: ${dijo?.trim() ?: "nada"}, en ${ahora() - desde} ms")
-        // Si no contestó pero el canal sigue abierto, lo que se cortó es el Wi-Fi: ella ya lo soltó.
-        if (if (dijo == null) a.canal.isClosed else "soltado" !in dijo) return
-        try {
-            (contexto.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).setTdlsEnabled(InetAddress.getByName(ip), false)
-        } catch (e: Exception) {
-            // Este celular no deja.
-        }
-    }
-
     fun cerrar() {
         val a = abierto ?: return
         abierto = null
@@ -156,19 +114,14 @@ class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
     }
 
     /** Para siempre: se cierra la app. */
-    @Synchronized
     fun apagar() {
-        val falta = alTerminar?.isDone == false
         hilo.shutdownNow()
-        Thread { if (falta) soltarEnlace(viendoA); cerrar() }.start()
+        Thread { cerrar() }.start() // se despide de la tele por la red, y eso no se puede hacer desde la pantalla
     }
 
     private companion object {
         /** Cada cuántos segundos se avisa. */
         const val LATIDO = 4L
         const val SIGO_ACA = "."
-        /** Cuánto se espera desde que terminó la imagen, en milisegundos: que ya no quede nada de ella dando vueltas. */
-        const val CALMA = 2000L
-        const val SOLTAR = "soltar"
     }
 }

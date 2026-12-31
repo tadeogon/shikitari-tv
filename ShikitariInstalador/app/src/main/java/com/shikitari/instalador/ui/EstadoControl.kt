@@ -43,7 +43,7 @@ class EstadoControl(private val app: EstadoApp) {
     val luz = EstadoLuz()
     /** Los dibujos de las apps. */
     val caras = CarasTele(app)
-    private val mando = MandoRapido(app.tv, app.contexto)
+    private val mando = MandoRapido(app.tv)
 
     var imagen by mutableStateOf<ImageBitmap?>(null)
         private set
@@ -227,14 +227,10 @@ class EstadoControl(private val app: EstadoApp) {
 
     /** Con la app cerrada, el ayudante de la tele se apaga: allá la memoria es poca. Si vuelve enseguida, sigue abierto. */
     fun descansar() {
-        viendoLaTele(false)
         espera.postDelayed({ if (!hiloTeclas.isShutdown) hiloTeclas.execute { mando.cerrar() } }, 20_000)
     }
 
     fun despertar() = espera.removeCallbacksAndMessages(null)
-
-    /** Empezó o terminó de llegar la imagen de la tele, en video o en fotos. Ver [MandoRapido.viendo]. */
-    fun viendoLaTele(si: Boolean) = mando.viendo(if (si) app.conectada?.ip else null)
 
     /**
      * Manda una tecla. Si se aprietan más rápido de lo que la tele puede, salen juntas en un solo pedido.

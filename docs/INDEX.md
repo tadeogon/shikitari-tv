@@ -41,7 +41,7 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Protector.kt`, `Dormir.kt`, `Arranque.kt`, `Despegue.kt` | Protector, temporizador, presentación al prender y salto al abrir una app |
 | `Apps.kt`, `Sistema.kt`, `Guardado.kt` | Lista de apps y su orden, datos de la tele, lo que se guarda |
 | `InicioService.kt` | Botón Inicio del control: trae a Ziota antes de que se vea la pantalla de Google o Amazon. También los botones remapeados |
-| `Puente.kt`, `Mando.kt` | Para el celular: nombres y dibujos de las apps, las teclas por el camino rápido, y soltar el enlace directo de Wi-Fi con el celular |
+| `Puente.kt`, `Mando.kt` | Para el celular: nombres y dibujos de las apps, las teclas por el camino rápido, y destrabar el enlace directo de Wi-Fi con el celular |
 
 ### Solari (`app/src/trabajo/java/com/pachi/tv/`)
 `MainActivity.kt` (~2600 líneas, secciones con `grep -n "// ----------"`), `Tema.kt`, `AjustesPantalla.kt`, `CentroDeControl.kt`,

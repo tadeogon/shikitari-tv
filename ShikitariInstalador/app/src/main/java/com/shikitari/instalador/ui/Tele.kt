@@ -195,7 +195,6 @@ private fun VistaVideo(app: EstadoApp, control: EstadoControl, modifier: Modifie
                         st.setDefaultBufferSize(VideoTv.ANCHO, VideoTv.ALTO)
                         val s = Surface(st)
                         superficie = s
-                        control.viendoLaTele(true)
                         video = VideoTv(app.tv, s) { e -> app.enUi { control.alVideo(e) } }.also { it.empezar() }
                     }
 

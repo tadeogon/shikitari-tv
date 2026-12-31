@@ -28,8 +28,6 @@ import java.lang.reflect.Method
  */
 object Mando {
     private const val LARGA = "larga:"
-    private const val SOLTAR = "soltar"
-    private const val SOLTADO = "soltado"
     /** A cuántos milisegundos de la última noticia del celular se mira si todavía contesta. */
     private val MIRADAS = longArrayOf(80_000, 120_000, 200_000)
 
@@ -49,13 +47,14 @@ object Mando {
             println("no: $e")
             System.exit(1)
         }
-        avisar("listo $SOLTAR") // así el celular sabe que puede pedírselo: las Ziota de antes saludan con «listo» y nada más
+        println("listo")
+        System.out.flush()
         celular = args.firstOrNull().orEmpty()
         val cuidador = if (celular.isEmpty()) null else { apagarAnteriores(); cuidarEnlace() }
         try {
             System.`in`.bufferedReader().forEachLine {
                 oido = SystemClock.elapsedRealtime()
-                if (it.trim() == SOLTAR) avisar(if (soltarEnlace()) SOLTADO else "no se pudo") else renglon(it.trim())
+                renglon(it.trim())
             }
         } catch (e: Exception) {
             // Se cortó la conexión.
@@ -72,13 +71,13 @@ object Mando {
     @Volatile private var seFue = false
 
     /**
-     * Con la imagen en vivo, el celular arma con la tele un enlace directo de Wi-Fi, sin el router en el medio (TDLS). Cuando
-     * termina, lo sueltan los dos a la vez (él lo pide con [SOLTAR]). Pero si el celular se va de golpe y el aviso se pierde,
-     * el Fire Stick le puede seguir hablando por ahí para siempre: no se ven más entre ellos, aunque con el resto de la casa
-     * anden bien. Por eso, si no se sabe más nada de él, se mira si contesta y, si no, se lo suelta acá.
+     * Con la imagen en vivo, el celular arma con la tele un enlace directo de Wi-Fi, sin el router en el medio (TDLS). Lo
+     * suelta él, un rato después de irse. Si ese aviso se pierde, el Fire Stick le sigue hablando por ahí para siempre: no se
+     * ven más entre ellos, aunque con el resto de la casa anden bien. Por eso, si hace rato que no se sabe nada de él, se
+     * mira si contesta y, si no, se lo suelta acá: vuelven en un segundo.
      *
-     * No antes de tiempo: mientras el celular todavía lo tiene abierto (un minuto, más o menos), soltarlo de este lado solo
-     * los deja sin verse hasta que él también lo suelte.
+     * No antes de tiempo, ni desde el celular: medido en los equipos, mientras uno de los dos lo tiene abierto, que lo suelte
+     * el otro los deja sin verse más de un minuto. Y ponerse de acuerdo no se puede, porque el aviso viaja por ese enlace.
      */
     private fun cuidarEnlace() = Thread {
         var miradas = 0
@@ -105,7 +104,7 @@ object Mando {
     }
 
     private fun contesta() = try {
-        ProcessBuilder("ping", "-c", "4", "-W", "1", celular).redirectErrorStream(true).start().run {
+        ProcessBuilder("ping", "-c", "10", "-W", "1", celular).redirectErrorStream(true).start().run {
             inputStream.readBytes()
             waitFor() == 0
         }
@@ -113,19 +112,12 @@ object Mando {
         true // Esta tele no tiene ping: mejor no tocar nada.
     }
 
-    private fun avisar(texto: String) {
-        println(texto)
-        System.out.flush()
-    }
-
     private fun soltarEnlace() = try {
         val wifi = sistema("wifi", "android.net.wifi.IWifiManager")
         wifi.javaClass.getMethod("enableTdls", String::class.java, Boolean::class.javaPrimitiveType).invoke(wifi, celular, false)
         Log.i("Mando", "Enlace directo con $celular: suelto")
-        true
     } catch (e: Throwable) {
         Log.w("Mando", "No se pudo soltar el enlace directo", e.cause ?: e)
-        false
     }
 
     private fun renglon(texto: String) {
