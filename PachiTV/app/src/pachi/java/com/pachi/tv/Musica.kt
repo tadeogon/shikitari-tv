@@ -4,17 +4,22 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.view.KeyEvent
+import java.io.File
+import java.net.URL
+import java.util.concurrent.Executors
 
 /**
  * Android solo deja ver qué música suena a las apps con este servicio habilitado (permiso que se da una vez
@@ -50,7 +55,11 @@ class Musica(private val contexto: Context) {
     private val espera = Handler(Looper.getMainLooper())
     private var controlador: MediaController? = null
     private val observadas = mutableListOf<MediaController>()
-    private var firmaTapa: Pair<Int, Int>? = null
+    /** De qué imagen salió la tapa de ahora: la que mandó la app, una dirección o [GUARDADA]. */
+    private var firmaTapa: Any? = null
+    private val hiloTapas by lazy { Executors.newSingleThreadExecutor() }
+    /** La última tapa queda en un archivo: así la isla la muestra aunque la app ya haya soltado la música. */
+    private val archivoTapa = File(contexto.filesDir, "tapa.jpg")
 
     /** Avisa que cambió el tema, la tapa o la pausa. */
     val alCambiar = ArrayList<() -> Unit>()
@@ -98,6 +107,7 @@ class Musica(private val contexto: Context) {
         observadas.clear()
         controlador = null
         espera.removeCallbacksAndMessages(null)
+        if (tapa == null) firmaTapa = null // Si justo se estaba buscando, la próxima vez se busca de nuevo.
     }
 
     private fun refrescar() {
@@ -138,11 +148,14 @@ class Musica(private val contexto: Context) {
             ?: datos?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: datos?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         // La tapa que manda la app puede ser enorme: se guarda una copia chica, para no tener esa foto ocupando
-        // memoria mientras Ziota está detrás de otra app.
-        val firma = imagen?.let { System.identityHashCode(it) to it.generationId }
+        // memoria mientras Ziota está detrás de otra app. Algunas no mandan la imagen sino dónde está.
+        val lugar = if (imagen != null) null else LUGARES.firstNotNullOfOrNull { datos?.getString(it)?.takeIf(String::isNotBlank) }
+        val firma: Any? = imagen?.let { System.identityHashCode(it) to it.generationId } ?: lugar
+        val deMusica = elegido.packageName in DE_MUSICA
         if (firma != firmaTapa) {
             firmaTapa = firma
             tapa = imagen?.let { achicar(it) }
+            if (lugar != null) traerTapa(lugar, deMusica) else if (deMusica) guardarTapa(tapa)
         }
         anotar(elegido.packageName)
     }
@@ -160,6 +173,8 @@ class Musica(private val contexto: Context) {
     private fun anotar(paquete: String) {
         if (paquete !in DE_MUSICA) return
         if (guardado.getString("isla_titulo", null) == titulo && guardado.getString("isla_paquete", null) == paquete) return
+        // Un tema sin tapa: que no quede la del anterior.
+        if (firmaTapa == null) guardarTapa(null)
         guardado.edit().putString("isla_paquete", paquete).putString("isla_titulo", titulo).putString("isla_artista", artista).apply()
     }
 
@@ -169,6 +184,11 @@ class Musica(private val contexto: Context) {
         if (Apps.intentDe(contexto, paquete) == null) return false
         titulo = nombre
         artista = guardado.getString("isla_artista", "") ?: ""
+        if (firmaTapa != GUARDADA) {
+            firmaTapa = GUARDADA
+            tapa = null
+            conTapa(GUARDADA) { if (archivoTapa.exists()) BitmapFactory.decodeFile(archivoTapa.path) else null }
+        }
         return true
     }
 
@@ -212,6 +232,41 @@ class Musica(private val contexto: Context) {
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, codigo))
     }
 
+    // ---------- Tapas ----------
+
+    /** Busca una tapa en segundo plano y la pone, si para entonces sigue siendo la que hace falta. */
+    private fun conTapa(firma: Any, buscar: () -> Bitmap?) = hiloTapas.execute {
+        val b = try { buscar() } catch (e: Throwable) { null } ?: return@execute
+        espera.post {
+            if (firma != firmaTapa) return@post
+            tapa = b
+            alCambiar.toList().forEach { it() }
+        }
+    }
+
+    private fun traerTapa(lugar: String, guardarla: Boolean) {
+        if (guardarla) guardarTapa(null)
+        conTapa(lugar) {
+            val entrada = if (lugar.startsWith("http")) URL(lugar).openConnection().apply { connectTimeout = 6000; readTimeout = 6000 }.getInputStream()
+            else contexto.contentResolver.openInputStream(Uri.parse(lugar))
+            val datos = entrada?.use { it.readBytes() } ?: return@conTapa null
+            val medida = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(datos, 0, datos.size, medida)
+            var paso = 1
+            while (maxOf(medida.outWidth, medida.outHeight) / (paso * 2) >= 512) paso *= 2
+            BitmapFactory.decodeByteArray(datos, 0, datos.size, BitmapFactory.Options().apply { inSampleSize = paso })
+                ?.let { achicar(it) }?.also { if (guardarla) guardarTapa(it) }
+        }
+    }
+
+    private fun guardarTapa(b: Bitmap?) = hiloTapas.execute {
+        try {
+            if (b == null) archivoTapa.delete() else archivoTapa.outputStream().use { achicar(b, 256).compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        } catch (e: Exception) {
+            // Sin lugar en la tele: queda la nota musical.
+        }
+    }
+
     private fun achicar(b: Bitmap, maximo: Int = 512): Bitmap {
         val lado = maxOf(b.width, b.height)
         if (lado <= maximo) return b
@@ -224,6 +279,8 @@ class Musica(private val contexto: Context) {
     }
 
     private companion object {
+        const val GUARDADA = "guardada"
+        val LUGARES = listOf(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
         /** Solo estas se recuerdan al soltar la sesión: un video o una peli no tiene que quedar en la isla. */
         val DE_MUSICA = setOf(
             "com.spotify.tv.android", "com.spotify.music", "com.google.android.youtube.tvmusic", "com.amazon.mp3",

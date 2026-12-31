@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -41,12 +42,18 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
     private val baja = Resorte(0f, 0.36f, 1f)
 
     /** La ficha que se está moviendo de lugar, si hay alguna. */
+    /** Con la primera fila elegida, la que sigue apenas asoma: sale de lo oscuro en vez de quedar cortada por el borde. */
+    private val pie = View(casa).apply {
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0xE6000000.toInt()))
+    }
+
     var moviendo = false
         private set
 
     init {
         clipChildren = false
         addView(lienzo, llenar())
+        addView(pie)
         for (v in listOf(hora, horita, fecha, iconoClima, clima, logo, isla)) addView(v)
         horita.alpha = 0f
         iconoClima.visibility = INVISIBLE
@@ -59,6 +66,7 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
         val w = r - l
         val m = dp(Medida.MARGEN)
         lienzo.layout(0, 0, w, b - t)
+        pie.layout(0, b - t - dp(ASOMA), w, b - t)
         // La línea de base de la hora cae siempre en el mismo lugar; el 2 y el 1 tienen aire a la izquierda.
         poner(hora, m - dp(3), dp(BASE_HORA) - hora.measuredHeight)
         poner(horita, m, dp(30))
@@ -441,6 +449,7 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
         lienzo.visibility = if (lienzo.alpha <= 0.004f) INVISIBLE else VISIBLE
         isla.apagar(max(menu, tramo(centro, 0f, 0.5f)))
         logo.alpha = 0.9f * (1 - tramo(centro, 0f, 0.6f))
+        pie.alpha = 1 - tramo(y, 0f, dp(40f))
         val alto = alturaPantalla()
         for (r in renglones) {
             // Las filas que suben se apagan antes de llegar a la hora y a la isla (la recomendación es alta: cuenta su borde).
@@ -488,6 +497,8 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
         private const val CRECE = 1.14f
         /** Dónde queda la fila elegida al bajar. */
         private const val PINZA = 182
+        /** Cuánto de abajo de todo se oscurece. */
+        private const val ASOMA = 36
         /** Línea de base de la hora grande. */
         private const val BASE_HORA = 315
         /** Lo mismo, y la fecha, con el Centro de Control abierto. */

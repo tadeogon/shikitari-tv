@@ -120,11 +120,11 @@ class CarasTele(private val app: EstadoApp) {
         private val PRIME = Marca(R.drawable.l_prime, 0xFF1490F5, 0xFF07429B)
         private val MAX = Marca(R.drawable.l_hbomax, 0xFF35327E, 0xFF0B0A26)
         private val PARAMOUNT = Marca(R.drawable.l_paramount, 0xFF0B6BFF, 0xFF0232A0)
-        private val TWITCH = Marca(R.drawable.l_twitch, 0xFF6C2FD0, 0xFF250B52)
+        private val TWITCH = Marca(R.drawable.l_twitch, 0xFF3E1684, 0xFF140530)
 
         private val MARCAS = mapOf(
             "com.google.android.youtube.tv" to YOUTUBE, "com.amazon.firetv.youtube" to YOUTUBE,
-            "com.netflix.ninja" to Marca(R.drawable.l_netflix, 0xFF6E0C13, 0xFF1C0406),
+            "com.netflix.ninja" to Marca(R.drawable.l_netflix, 0xFF3A070B, 0xFF0D0203),
             "com.wbd.stream" to MAX, "com.hbo.hbonow" to MAX,
             "com.amazon.amazonvideo.livingroom" to PRIME, "com.amazon.avod" to PRIME, "com.amazon.firebat" to PRIME,
             "com.apple.atve.androidtv.appletv" to Marca(R.drawable.l_appletv, 0xFF55565C, 0xFF17171A),
@@ -132,9 +132,9 @@ class CarasTele(private val app: EstadoApp) {
             "tv.twitch.android.app" to TWITCH, "tv.twitch.android.viewer" to TWITCH,
             "com.kick.mobile" to Marca(R.drawable.l_kick, 0xFF1E5A12, 0xFF071A05),
             "com.spotify.tv.android" to Marca(R.drawable.l_spotify, 0xFF11602F, 0xFF041A0C),
-            "org.videolan.vlc" to Marca(R.drawable.l_vlc, 0xFF7E3E08, 0xFF1F0F03),
+            "org.videolan.vlc" to Marca(R.drawable.l_vlc, 0xFF54270A, 0xFF140A02),
             "com.android.vending" to Marca(R.drawable.l_play, 0xFF2D4650, 0xFF0C1418),
-            "com.google.android.youtube.tvmusic" to Marca(R.drawable.l_ytmusic, 0xFF6B1013, 0xFF1A0506),
+            "com.google.android.youtube.tvmusic" to Marca(R.drawable.l_ytmusic, 0xFF480A0D, 0xFF120304),
         )
     }
 }

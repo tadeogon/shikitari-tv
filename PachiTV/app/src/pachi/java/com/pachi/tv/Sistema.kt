@@ -2,7 +2,6 @@ package com.pachi.tv
 
 import android.Manifest
 import android.app.ActivityManager
-import android.bluetooth.BluetoothAdapter
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -162,12 +161,8 @@ class Sistema(private val casa: MainActivity) {
         @Suppress("DEPRECATION")
         fun red(c: Context) = if (activa(c)?.type == ConnectivityManager.TYPE_ETHERNET) "Conectada por cable" else "Conectada"
 
-        fun bluetooth(): Boolean = try {
-            @Suppress("DEPRECATION")
-            BluetoothAdapter.getDefaultAdapter()?.isEnabled == true
-        } catch (e: Exception) {
-            false // sin permiso para leerlo: queda como apagado, igual se puede abrir
-        }
+        /** Se lee del ajuste de la tele: preguntarle al Bluetooth pide un permiso, y sin él decía siempre «Apagado». */
+        fun bluetooth(c: Context) = Settings.Global.getInt(c.contentResolver, Settings.Global.BLUETOOTH_ON, 0) != 0
 
         fun suenaPorBluetooth(audio: AudioManager) =
             Build.VERSION.SDK_INT >= 23 && audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }

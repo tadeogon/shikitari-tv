@@ -64,7 +64,7 @@ class Centro(casa: MainActivity) : Capa(casa) {
         fun poner(fila: Int, columna: Int, ancho: Int, p: Pieza) { puestos += Puesto(p, fila, columna, ancho); addView(p) }
         if (hayMusica) poner(f++, 0, 4, Sonando())
         poner(f, 0, 2, Modulo("Wi-Fi", R.drawable.i_wifi_lleno, { Sistema.conectado(casa) }, { if (Sistema.conectado(casa)) Sistema.red(casa) else "Sin conexión" }) { casa.sistema.wifi() })
-        poner(f++, 2, 2, Modulo("Bluetooth", R.drawable.i_bluetooth_lleno, { Sistema.bluetooth() }, { if (Sistema.bluetooth()) "Prendido" else "Apagado" }) { casa.sistema.bluetooth() })
+        poner(f++, 2, 2, Modulo("Bluetooth", R.drawable.i_bluetooth_lleno, { Sistema.bluetooth(casa) }, { if (Sistema.bluetooth(casa)) "Prendido" else "Apagado" }) { casa.sistema.bluetooth() })
         poner(f, 0, 3, Volumen())
         poner(f++, 3, 1, Modulo("Salida", R.drawable.i_auriculares, { false }, null) { casa.sistema.sonido() })
         poner(f, 0, 2, Modulo("Prender PC", R.drawable.i_pc, { false }, { cuantasPcs() }) { casa.menuPcs(lugarDelElegido()) })
@@ -127,10 +127,13 @@ class Centro(casa: MainActivity) : Capa(casa) {
         private val nivel = Vaiven(leer() / tope.toFloat(), 0.26f, 1f) { invalidate() }
         private val recorte = android.graphics.Path()
 
-        /** El volumen lo maneja la tele: acá no hay número para mostrar. */
-        private var ajeno = false
-
         private fun leer() = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+
+        /**
+         * El volumen lo maneja la tele: acá no hay número para mostrar. Un Fire Stick que suena por la tele deja el suyo
+         * clavado en el máximo, y no es el que se escucha.
+         */
+        private var ajeno = Sistema.esFireTv && leer() == tope && !Sistema.suenaPorBluetooth(audio)
 
         /** Por Bluetooth y al arrancar, el número tarda un instante en ser el verdadero. */
         fun releer() = nivel.ir(leer() / tope.toFloat())
@@ -157,7 +160,9 @@ class Centro(casa: MainActivity) : Capa(casa) {
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
             super.onSizeChanged(w, h, ow, oh)
             recorte.reset()
-            recorte.addRoundRect(caja, radio, radio, android.graphics.Path.Direction.CW)
+            // Queda un borde alrededor: aun llena se nota que es una barra y no un módulo prendido.
+            val borde = dp(4f)
+            recorte.addRoundRect(borde, borde, w - borde, h - borde, radio - borde, radio - borde, android.graphics.Path.Direction.CW)
         }
 
         override fun onDraw(c: Canvas) {
@@ -167,13 +172,13 @@ class Centro(casa: MainActivity) : Capa(casa) {
                 c.save()
                 c.clipPath(recorte)
                 pincel.color = mezclar(0x33FFFFFF, conAlfa(Fondo.actual.acento, 0.5f), prendida)
-                c.drawRect(0f, 0f, width * nivel.valor.coerceIn(0f, 1f), height.toFloat(), pincel)
+                c.drawRect(0f, 0f, mezclar(dp(4f), width - dp(4f), nivel.valor.coerceIn(0f, 1f)), height.toFloat(), pincel)
                 c.restore()
             }
             val n = leer()
             contentDescription = if (audio.isVolumeFixed) "Volumen: lo maneja la tele" else if (ajeno) "Volumen de la tele. Izquierda y derecha lo cambian." else "Volumen $n de $tope. Izquierda y derecha lo cambian."
             icono(c, if (n == 0 && !fijo) mudo else dibujo, dp(33f), height / 2f, 22f, Tono.TEXTO)
-            renglones(c, dp(64f), width - dp(130f), "Volumen", if (fijo) "Lo maneja la tele" else if (n == 0) "En silencio" else null)
+            renglones(c, dp(64f), width - dp(130f), "Volumen", if (fijo) "Lo maneja la tele" else if (n == 0) "En silencio" else if (n == tope) "Al máximo" else null)
             if (!fijo && n > 0) {
                 numero.color = Tono.TEXTO
                 c.drawText(n.toString(), width - dp(18f), height / 2f + numero.textSize * 0.357f, numero)
@@ -363,7 +368,9 @@ class Centro(casa: MainActivity) : Capa(casa) {
         for (p in puestos) {
             val x = izquierda + p.columna * (celda + dp(ESPACIO))
             val w = p.ancho * celda + (p.ancho - 1) * dp(ESPACIO)
-            val y = arriba + p.fila * (alto + dp(ESPACIO))
+            // La música va un poco separada: es otra cosa, y su luz no pisa a los de abajo.
+            val aire = if (p.fila > 0 && puestos[0].pieza is Sonando) dp(6) else 0
+            val y = arriba + p.fila * (alto + dp(ESPACIO)) + aire
             p.pieza.layout(x.roundToInt(), y, (x + w).roundToInt(), y + alto)
         }
         val m = dp(Medida.MARGEN)

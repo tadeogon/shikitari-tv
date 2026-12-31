@@ -11,6 +11,7 @@ import android.graphics.BitmapShader
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.Layout
@@ -306,21 +307,43 @@ class ParaHoy(private val casa: MainActivity, val serie: Recomendacion.Serie) : 
         }
         val ancho = (w * if (serie.apaisada) 0.5f else 0.66f).toInt()
         letra.textSize = dp(27f)
-        titulo = StaticLayout(TextUtils.ellipsize(serie.titulo, letra, ancho * 1.85f, TextUtils.TruncateAt.END), letra, ancho, Layout.Alignment.ALIGN_NORMAL, 1.02f, 0f, false)
+        titulo = parejo(TextUtils.ellipsize(serie.titulo, letra, ancho * 1.85f, TextUtils.TruncateAt.END), letra, ancho, Layout.Alignment.ALIGN_NORMAL, 1.02f, 0f, false)
         val renglones = if (titulo!!.lineCount > 1) 2 else 3
         resena = if (serie.resena.isBlank()) null else cortar(serie.resena, leer, (w * 0.47f).toInt(), renglones)
         invalidate()
     }
 
-    /** Hasta [renglones] renglones, terminando en puntos suspensivos si no entra. */
+    /** Si va en dos renglones, los reparte parejos: mejor que dejar una palabra sola abajo. */
+    private fun parejo(t: CharSequence, p: TextPaint, ancho: Int, a: Layout.Alignment, sep: Float, mas: Float, borde: Boolean): StaticLayout {
+        val entero = StaticLayout(t, p, ancho, a, sep, mas, borde)
+        if (entero.lineCount != 2) return entero
+        var poco = ancho / 3
+        var justo = ancho
+        while (justo - poco > 6) {
+            val medio = (poco + justo) / 2
+            if (StaticLayout(t, p, medio, a, sep, mas, borde).lineCount <= 2) justo = medio else poco = medio
+        }
+        return StaticLayout(t, p, justo, a, sep, mas, borde)
+    }
+
+    /** Hasta [renglones] renglones. Si no entra, corta donde termina una frase; si no hay, con puntos suspensivos. */
     private fun cortar(t: String, p: TextPaint, ancho: Int, renglones: Int): StaticLayout {
-        val entero = StaticLayout(t, p, ancho, Layout.Alignment.ALIGN_NORMAL, 1.2f, 0f, false)
+        val entero = parrafo(t, p, ancho)
         if (entero.lineCount <= renglones) return entero
+        val entra = t.substring(0, entero.getLineEnd(renglones - 1)).trimEnd()
+        val punto = if (entra.endsWith('.')) entra.length - 1 else entra.lastIndexOf(". ")
+        if (punto > entra.length * 0.45f) return parrafo(entra.substring(0, punto + 1), p, ancho)
         val hasta = entero.getLineStart(renglones - 1)
         // Sin partir la última palabra.
         val ultimo = TextUtils.ellipsize(t.substring(hasta), p, ancho.toFloat(), TextUtils.TruncateAt.END).toString().removeSuffix("…").substringBeforeLast(' ').trimEnd(',', '.', ';', ':', ' ') + "…"
         return StaticLayout(t.substring(0, hasta) + ultimo, p, ancho, Layout.Alignment.ALIGN_NORMAL, 1.2f, 0f, false)
     }
+
+    /** Con los renglones repartidos parejos, para que no quede una palabra sola al final. */
+    private fun parrafo(t: String, p: TextPaint, ancho: Int): StaticLayout =
+        if (Build.VERSION.SDK_INT >= 23) StaticLayout.Builder.obtain(t, 0, t.length, p, ancho).setLineSpacing(0f, 1.2f).setIncludePad(false)
+            .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).build()
+        else StaticLayout(t, p, ancho, Layout.Alignment.ALIGN_NORMAL, 1.2f, 0f, false)
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()

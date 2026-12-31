@@ -99,12 +99,14 @@ class EstadoLuz {
 
     /** Luz inventada con los colores de una app, para cuando no deja ver su imagen. */
     fun alumbrar(arriba: Color, abajo: Color) {
+        // Algunas fichas son oscuras para que se lea el logo; la luz conserva el tono pero nunca baja de esto.
+        val fuerza = 255f * (0.43f / maxOf(arriba.red, arriba.green, arriba.blue, 0.01f)).coerceAtLeast(1f)
         for (y in 0 until ALTO) for (x in 0 until ANCHO) {
             val t = (x / (ANCHO - 1f) * 0.45f + y / (ALTO - 1f) * 0.55f)
             val k = (y * ANCHO + x) * 3
-            meta[k] = 255f * (arriba.red + (abajo.red - arriba.red) * t)
-            meta[k + 1] = 255f * (arriba.green + (abajo.green - arriba.green) * t)
-            meta[k + 2] = 255f * (arriba.blue + (abajo.blue - arriba.blue) * t)
+            meta[k] = fuerza * (arriba.red + (abajo.red - arriba.red) * t)
+            meta[k + 1] = fuerza * (arriba.green + (abajo.green - arriba.green) * t)
+            meta[k + 2] = fuerza * (arriba.blue + (abajo.blue - arriba.blue) * t)
         }
         vez++
     }

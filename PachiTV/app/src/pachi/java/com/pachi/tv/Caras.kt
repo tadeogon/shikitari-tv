@@ -44,11 +44,11 @@ object Caras {
     private val PRIME = Marca(R.drawable.hero_prime, 0xFF1490F5, 0xFF07429B)
     private val MAX = Marca(R.drawable.hero_hbomax, 0xFF35327E, 0xFF0B0A26)
     private val PARAMOUNT = Marca(R.drawable.hero_paramount, 0xFF0B6BFF, 0xFF0232A0)
-    private val TWITCH = Marca(R.drawable.hero_twitch, 0xFF6C2FD0, 0xFF250B52)
+    private val TWITCH = Marca(R.drawable.hero_twitch, 0xFF3E1684, 0xFF140530)
 
     private val marcas = mapOf(
         "com.google.android.youtube.tv" to YOUTUBE, "com.amazon.firetv.youtube" to YOUTUBE,
-        "com.netflix.ninja" to Marca(R.drawable.hero_netflix, 0xFF6E0C13, 0xFF1C0406),
+        "com.netflix.ninja" to Marca(R.drawable.hero_netflix, 0xFF3A070B, 0xFF0D0203),
         "com.wbd.stream" to MAX, "com.hbo.hbonow" to MAX,
         "com.amazon.amazonvideo.livingroom" to PRIME, "com.amazon.avod" to PRIME, "com.amazon.firebat" to PRIME,
         "com.apple.atve.androidtv.appletv" to Marca(R.drawable.hero_appletv, 0xFF55565C, 0xFF17171A),
@@ -56,9 +56,9 @@ object Caras {
         "tv.twitch.android.app" to TWITCH, "tv.twitch.android.viewer" to TWITCH,
         "com.kick.mobile" to Marca(R.drawable.hero_kick, 0xFF1E5A12, 0xFF071A05),
         "com.spotify.tv.android" to Marca(R.drawable.hero_spotify, 0xFF11602F, 0xFF041A0C),
-        "org.videolan.vlc" to Marca(R.drawable.hero_vlc, 0xFF7E3E08, 0xFF1F0F03),
+        "org.videolan.vlc" to Marca(R.drawable.hero_vlc, 0xFF54270A, 0xFF140A02),
         "com.android.vending" to Marca(R.drawable.hero_play, 0xFF2D4650, 0xFF0C1418),
-        "com.google.android.youtube.tvmusic" to Marca(R.drawable.hero_ytmusic, 0xFF6B1013, 0xFF1A0506),
+        "com.google.android.youtube.tvmusic" to Marca(R.drawable.hero_ytmusic, 0xFF480A0D, 0xFF120304),
     )
 
     private val NEUTRA_LUZ = 0xFF43464E.toInt()
@@ -126,14 +126,15 @@ object Caras {
         if (a.pkg !in soloSimbolo) {
             val banner = try { pm.getActivityBanner(componente) } catch (e: Exception) { null } ?: try { pm.getApplicationBanner(a.pkg) } catch (e: Exception) { null }
             if (banner != null) recortar(banner)?.let { logo ->
-                val (luz, sombra) = coloresDe(banner)
+                val (luz, sombra) = queSeLea(logo, coloresDe(banner))
                 return Cara(logo, false, luz, sombra)
             }
         }
         val icono = try { pm.getActivityIcon(componente) } catch (e: Exception) { null } ?: try { pm.getApplicationIcon(a.pkg) } catch (e: Exception) { null }
             ?: return Cara(null, true, NEUTRA_LUZ, NEUTRA_SOMBRA)
-        val (luz, sombra) = coloresDe(icono)
-        return Cara(simbolo(icono), true, luz, sombra)
+        val dibujo = simbolo(icono)
+        val (luz, sombra) = queSeLea(dibujo, coloresDe(icono))
+        return Cara(dibujo, true, luz, sombra)
     }
 
     private var pocaMemoria: Boolean? = null
@@ -202,6 +203,33 @@ object Caras {
         if (pesos[mejor] < 8f) return NEUTRA_LUZ to NEUTRA_SOMBRA
         val tono = tonos[mejor] / pesos[mejor]
         return Color.HSVToColor(floatArrayOf(tono, 0.82f, 0.5f)) to Color.HSVToColor(floatArrayOf(tono, 0.85f, 0.13f))
+    }
+
+    /** Un logo rojo sobre una ficha roja se pierde: la ficha se oscurece, sin cambiar de tono, hasta que el logo se lea. */
+    private fun queSeLea(logo: Bitmap, colores: Pair<Int, Int>): Pair<Int, Int> {
+        val b = Bitmap.createScaledBitmap(logo, 48, 32, true)
+        var suma = 0f
+        var peso = 0f
+        for (y in 0 until b.height) for (x in 0 until b.width) {
+            val p = b.getPixel(x, y)
+            val a = Color.alpha(p) / 255f
+            if (a < 0.5f) continue
+            suma += a * claridad(p)
+            peso += a
+        }
+        if (peso == 0f) return colores
+        val delLogo = suma / peso + 0.05f
+        var k = 1f
+        while (k > 0.45f && delLogo / (claridad(oscuro(colores.first, k)) + 0.05f) < 3.4f) k -= 0.05f
+        return oscuro(colores.first, k) to oscuro(colores.second, k)
+    }
+
+    private fun oscuro(c: Int, k: Float) = Color.rgb((Color.red(c) * k).toInt(), (Color.green(c) * k).toInt(), (Color.blue(c) * k).toInt())
+
+    /** Cuánta luz da un color a la vista (la cuenta que se usa para saber si un texto se lee). */
+    private fun claridad(c: Int): Float {
+        fun lineal(v: Int): Double = (v / 255.0).let { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        return (0.2126 * lineal(Color.red(c)) + 0.7152 * lineal(Color.green(c)) + 0.0722 * lineal(Color.blue(c))).toFloat()
     }
 
     /**
@@ -319,7 +347,7 @@ object Caras {
     }
 
     /** Subirlo cuando cambia la forma de sacar los logos: los guardados viejos dejan de servir. */
-    private const val FORMATO = 1
+    private const val FORMATO = 2
 
     /**
      * Medida de un logo según su superficie y no según su caja: así todos pesan lo mismo a la vista y uno alto
