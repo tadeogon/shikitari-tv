@@ -56,6 +56,18 @@ class Renglon(
     /** El título se apaga antes de llegar a la hora, aunque las fichas todavía se vean. */
     fun atenuarTitulo(a: Float) { cartel?.alpha = a }
 
+    private var despejada = 0f
+
+    /**
+     * Se abre el menú de la izquierda ([menu] de 0 a 1) y la fila se corrió [cuanto]: lo que queda abajo de sus palabras se
+     * apaga, sin pintar una sombra encima.
+     */
+    fun despejar(menu: Float, cuanto: Float) {
+        if (menu == despejada) return
+        despejada = menu
+        for (i in piezas.indices) piezas[i].alpha = mezclar(1f, tramo(equis[i].meta + cuanto, dp(230f), dp(540f)), menu)
+    }
+
     /** Pone las fichas. Las que ya estaban viajan a su lugar nuevo; las que se fueron desaparecen. */
     fun poner(nuevas: List<Pieza>, animar: Boolean) {
         val antes = piezas.toList()

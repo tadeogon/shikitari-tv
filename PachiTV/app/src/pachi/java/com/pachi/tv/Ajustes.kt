@@ -13,6 +13,7 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.view.KeyEvent
 import android.view.View
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -62,8 +63,16 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
     }
 
     private fun inicio(c: Columna) {
-        fila(c, Fila("Abrir Ziota con el botón Inicio", "En el Fire Stick, el botón Inicio abre la pantalla de Amazon. Prendido, te trae siempre a Ziota.", llave = { casa.sistema.servicioInicioActivo() }) {
-            casa.sistema.cambiarBotonInicio()
+        val de = if (Sistema.esFireTv) "Amazon" else "Google"
+        fila(c, Fila("Abrir Ziota con el botón Inicio", "Sin esto, el botón Inicio abre la pantalla de $de. Prendido, te trae siempre a Ziota.", llave = { casa.sistema.servicioInicioActivo() }) {
+            // Apagarlo te deja sin la vuelta a Ziota, y es lo primero que queda elegido al entrar acá: no puede pasar por un OK de más.
+            if (!casa.sistema.puedeAjustar() || !casa.sistema.servicioInicioActivo()) {
+                casa.sistema.cambiarBotonInicio()
+                if (casa.sistema.servicioInicioActivo()) casa.avisos.decir("Listo, el botón Inicio abre Ziota", R.drawable.i_check)
+            } else casa.poner(Opciones(casa, null, "¿Apagarlo?", listOf(
+                Opcion("No, que siga abriendo Ziota", R.drawable.i_inicio) {},
+                Opcion("Sí, que abra la de $de", R.drawable.i_cerrar) { casa.sistema.cambiarBotonInicio(); refrescar() },
+            ), "El botón Inicio va a abrir la pantalla de $de. Para volver a Ziota la vas a tener que buscar entre tus apps."))
         })
         fila(c, Fila("Apps ocultas", "Están abajo de todo en el Inicio. OK las devuelve todas a su lugar.", { val n = Apps.ocultas(casa).size; if (n == 0) "Ninguna" else "$n" }) {
             if (Apps.ocultas(casa).isEmpty()) return@Fila
@@ -105,7 +114,16 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
                 Recomendacion.cambiar(casa) { it.putInt("reco_desde", Recomendacion.ANIOS[i]) }
             }
         })
-        fila(c, Fila("Mostrar otra", "Cambia la de hoy por otra con los mismos gustos.", { Recomendacion.estado(casa) }) { casa.otraRecomendacion() })
+        fila(c, Fila("Mostrar otra", "Cambia la de hoy por la siguiente. Con estos gustos hay unas mil series para ir viendo.", { Recomendacion.estado(casa) }, ahora = ::cuantasHay) { casa.otraRecomendacion() })
+    }
+
+    /** Cuántas encajan con lo elegido; si son poquitas, avisa hasta qué nota baja. */
+    private fun cuantasHay(): String {
+        val e = Recomendacion.candidatas(casa)
+        val pedida = Recomendacion.nota(casa)
+        if (e.nota >= pedida) return "Cambia la de hoy por la siguiente. Con estos gustos hay ${"%,d".format(Locale("es", "AR"), e.exactas)} series."
+        val hay = when (e.exactas) { 0 -> "no hay ninguna"; 1 -> "hay una sola"; else -> "hay solo ${e.exactas}" }
+        return "Con nota ${nota(pedida)} o más $hay: se suman las que llegan a ${nota(e.nota)}."
     }
 
     private fun nota(n: Double) = if (n % 1.0 == 0.0) "${n.toInt()}" else "$n".replace('.', ',')
@@ -162,7 +180,7 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
 
     private fun elegir(titulo: String, nombres: List<String>, actual: Int, hacer: (Int) -> Unit) {
         val r = lugarElegido()
-        casa.poner(Opciones(casa, r, titulo, nombres.mapIndexed { i, n -> Opcion(n, marcada = i == actual) { hacer(i); derecha.piezas.forEach { it.invalidate() }; casa.buscarRecomendacion() } }))
+        casa.poner(Opciones(casa, r, titulo, nombres.mapIndexed { i, n -> Opcion(n, marcada = i == actual) { hacer(i); refrescar(); casa.buscarRecomendacion() } }))
     }
 
     // ---------- Piezas ----------
@@ -193,6 +211,8 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
         private val valor: (() -> String)? = null,
         private val llave: (() -> Boolean)? = null,
         private val sigue: Boolean = false,
+        /** Para los detalles que cambian con lo que se elige; tiene que entrar en el mismo lugar que [detalle]. */
+        private val ahora: (() -> String)? = null,
         val hacer: () -> Unit,
     ) : Pieza(casa) {
         override val clave = nombre
@@ -203,6 +223,10 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
         private val dato = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Letra.de(casa, Letra.Tipo.MEDIO); textSize = dp(14.5f); textAlign = Paint.Align.RIGHT }
         private val punta = if (sigue) casa.getDrawable(R.drawable.i_adelante)!!.mutate() else null
         private var texto: StaticLayout? = null
+
+        /** Cambió algún ajuste: el detalle se vuelve a escribir. */
+        fun releer() { if (ahora != null) texto = null; invalidate() }
+
         private val pasador = Vaiven(if (llave?.invoke() == true) 1f else 0f, 0.28f, 0.9f) { invalidate() }
 
         /** Lo que queda libre para el texto. */
@@ -213,12 +237,12 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
             else -> 0
         }
 
-        private fun armar(total: Int) = texto ?: parrafo(detalle, chica, max(dp(80), anchoTexto(total)), 1.14f).also { texto = it }
+        private fun armar(total: Int) = texto ?: parrafo(ahora?.invoke() ?: detalle, chica, max(dp(80), anchoTexto(total)), 1.14f).also { texto = it }
 
         fun alto(total: Int) = dp(41) + armar(total).height + dp(12)
 
         override fun onDraw(c: Canvas) {
-            contentDescription = listOfNotNull(nombre, llave?.let { if (it()) "prendido" else "apagado" }, valor?.invoke(), detalle).joinToString(". ")
+            contentDescription = listOfNotNull(nombre, llave?.let { if (it()) "prendido" else "apagado" }, valor?.invoke(), texto?.text ?: detalle).joinToString(". ")
             if (prendida > 0f) {
                 fondo.color = conAlfa(Tono.TEXTO, 0.08f * prendida)
                 c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radio, radio, fondo)
@@ -377,7 +401,7 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
     }
 
     /** Relee los valores (al volver de los ajustes de la tele). */
-    fun refrescar() { derecha.piezas.forEach { it.invalidate() } }
+    fun refrescar() = derecha.piezas.forEach { if (it is Fila) it.releer() else it.invalidate() }
 
     // ---------- Control ----------
 
@@ -409,8 +433,9 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
     /** Pasar por encima de un fondo lo prueba; al irse, vuelve el que estaba. */
     private fun alPasar() {
         val m = (if (adentro) derecha.pieza() else null) as? Muestra
-        // Mientras se eligen, el fondo se ve casi entero atrás.
-        casa.escena.velar(if (m != null) 0.45f else 1f)
+        // Mientras se eligen, el fondo se ve nítido atrás, apenas más oscuro.
+        casa.escena.velar(if (m != null) 0f else 1f)
+        casa.escena.anochecer(if (m != null) 0.45f else 0f)
         probar(m?.f ?: guardado)
     }
 
@@ -437,12 +462,12 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
             return
         }
         when (val p = derecha.pieza()) {
-            is Fila -> { p.hacer(); derecha.piezas.forEach { it.invalidate() } }
+            is Fila -> { p.hacer(); refrescar() }
             is Muestra -> {
                 guardado = p.f
                 probar(p.f, yaMismo = true)
                 Fondo.poner(casa, p.f)
-                derecha.piezas.forEach { it.invalidate() }
+                refrescar()
                 casa.avisos.decir("${p.f.titulo} quedó de fondo", R.drawable.i_fondo)
             }
             else -> {}
@@ -457,7 +482,10 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
         return true
     }
 
-    override fun alCerrar() = probar(guardado, yaMismo = true)
+    override fun alCerrar() {
+        probar(guardado, yaMismo = true)
+        casa.escena.anochecer(0f)
+    }
 
     private companion object {
         const val DERECHA = 312

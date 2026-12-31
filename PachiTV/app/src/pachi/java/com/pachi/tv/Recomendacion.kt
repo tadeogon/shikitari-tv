@@ -26,12 +26,15 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.max
+import kotlin.math.min
 
 /**
- * La recomendación de hoy: una serie por día, conocida y con buena nota, elegida por género, nota mínima y años. Sale de
- * TVmaze (gratis, sin clave; solo series) y la reseña, cuando existe en castellano, de Wikipedia. Se busca una vez por
- * día y se guarda. La idea viene de Aura TV (github.com/cookedzera/aura-tv, licencia MIT); el código es propio.
+ * La recomendación de hoy: una serie por día, conocida y con buena nota, elegida por género, nota mínima y años. Sale del
+ * [Catalogo]; su ficha y su imagen, de TVmaze (gratis, sin clave; solo series), y la reseña, cuando existe en castellano,
+ * de Wikipedia. Se busca una vez por día y se guarda. La idea viene de Aura TV (github.com/cookedzera/aura-tv, licencia
+ * MIT); el código es propio.
  */
 object Recomendacion {
     class Serie(val titulo: String, val anio: String, val nota: Double, val generos: List<String>, val resena: String, val canal: String, val apaisada: Boolean) {
@@ -80,7 +83,7 @@ object Recomendacion {
     fun cambiar(c: Context, cambio: (SharedPreferences.Editor) -> Unit) {
         val e = Apps.prefs(c).edit()
         cambio(e)
-        e.remove("reco_dia").remove("reco_json").remove("reco_vacia").putString("reco_estado", "").apply()
+        e.remove("reco_dia").remove("reco_json").putString("reco_estado", "").apply()
         cargada = null
     }
 
@@ -121,15 +124,13 @@ object Recomendacion {
     /** Busca la de hoy en otro hilo y avisa en el principal cuando termina, la haya encontrado o no. */
     fun buscar(c: Context, listo: () -> Unit) {
         if (buscando || !activa(c) || guardada(c) != null) return
-        // Hoy ya se buscó y ninguna encajó: no se bajan todas las listas de nuevo hasta mañana, o hasta que cambien los límites.
-        if (Apps.prefs(c).getString("reco_vacia", null) == hoy()) return
         buscando = true
         val app = c.applicationContext
         Thread({
             val p = Apps.prefs(app)
             try {
                 val s = elegir(app)
-                if (s == null) p.edit().putString("reco_estado", "Ninguna encaja").putString("reco_vacia", hoy()).apply()
+                if (s == null) p.edit().putString("reco_estado", "Ninguna encaja").apply()
                 else {
                     val apaisada = bajarImagen(app, s)
                     val g = s.optJSONArray("genres") ?: JSONArray()
@@ -151,37 +152,21 @@ object Recomendacion {
         }, "para-hoy").start()
     }
 
-    /**
-     * Prueba algunas páginas de TVmaze (250 series cada una) hasta que en una haya alguna conocida que encaje. Las
-     * primeras páginas son las series más famosas; las nuevas están de la 140 en adelante.
-     */
-    private fun elegir(c: Context): JSONObject? {
-        val azar = java.util.Random(hoy().toLong() * 31 + Apps.prefs(c).getInt("reco_salto", 0) * 7919L)
-        val tramos = if (desde(c) >= 2020) listOf(150..340) else listOf(0..14, 140..340, 0..60)
-        val arranque = azar.nextInt(tramos.size)
-        var reserva: JSONObject? = null
-        for (intento in 0 until 7) {
-            val t = tramos[(arranque + intento) % tramos.size]
-            val lista = try { JSONArray(leer("https://api.tvmaze.com/shows?page=${t.first + azar.nextInt(t.last - t.first + 1)}")) } catch (e: java.io.FileNotFoundException) { continue }
-            val van = (0 until lista.length()).map { lista.getJSONObject(it) }.filter { encaja(c, it) }
-            val conocidas = van.filter { it.optInt("weight") >= 96 }
-            if (conocidas.isNotEmpty()) return conocidas[azar.nextInt(conocidas.size)]
-            if (reserva == null) reserva = van.maxByOrNull { it.optInt("weight") }
-        }
-        return reserva
-    }
+    /** Las que encajan con los gustos elegidos. */
+    fun candidatas(c: Context) = Catalogo.elegir(c, GENEROS.indexOfFirst { it.first == genero(c) }.coerceAtLeast(0), nota(c), desde(c))
 
-    private fun encaja(c: Context, s: JSONObject): Boolean {
-        val nota = s.optJSONObject("rating")?.optDouble("average") ?: return false
-        if (nota.isNaN() || nota < nota(c)) return false
-        // Ni noticieros, ni programas de charlas, ni concursos.
-        if (s.optString("type") !in setOf("Scripted", "Animation", "Documentary")) return false
-        val anio = s.optString("premiered").take(4).toIntOrNull() ?: return false
-        if (anio < desde(c)) return false
-        val g = s.optJSONArray("genres")
-        val generos = if (g == null) emptyList() else (0 until g.length()).map { g.getString(it) }
-        if (genero(c).isNotEmpty() && genero(c) !in generos) return false
-        return "Adult" !in generos && s.optJSONObject("image") != null
+    /** Cada día, la siguiente de la lista; «Mostrar otra» adelanta una. */
+    private fun elegir(c: Context): JSONObject? {
+        val ids = candidatas(c).ids
+        if (ids.isEmpty()) return null
+        val ahora = System.currentTimeMillis()
+        val dia = ((ahora + TimeZone.getDefault().getOffset(ahora)) / 86_400_000L).toInt() + Apps.prefs(c).getInt("reco_salto", 0)
+        for (i in 0 until min(4, ids.size)) try {
+            return JSONObject(leer("https://api.tvmaze.com/shows/${ids[(dia + i) % ids.size]}"))
+        } catch (e: java.io.FileNotFoundException) {
+            // La sacaron de TVmaze: la que sigue.
+        }
+        return null
     }
 
     /** Baja la imagen apaisada de la serie, o el afiche si no hay. Devuelve true si es apaisada. */

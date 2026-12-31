@@ -443,7 +443,7 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
         val y = baja.valor
         val menu = corrido.coerceIn(0f, 1f)
         val centro = subida.coerceIn(0f, 1f)
-        lienzo.translationX = corrido * dp(150f)
+        lienzo.translationX = corrido * dp(LUGAR_DEL_MENU)
         // Frena al llegar: 1 - (1 - x)³.
         val llega = 1 - entrada
         lienzo.translationY = subida * dp(70f) - y + dp(64f) * llega * llega * llega
@@ -457,7 +457,8 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
             // Las filas que suben se apagan antes de llegar a la hora y a la isla (la recomendación es alta: cuenta su borde).
             val a = tramo(r.arriba + min(r.alto / 2f, dp(40f)) - y, dp(92f), dp(126f))
             r.alpha = a
-            r.atenuarTitulo(tramo(r.arriba - r.altoTitulo - y, dp(70f), dp(100f)))
+            r.atenuarTitulo(tramo(r.arriba - r.altoTitulo - y, dp(70f), dp(100f)) * (1 - menu))
+            r.despejar(menu, dp(LUGAR_DEL_MENU))
             r.visibility = if (a <= 0.01f || r.arriba - r.altoTitulo - y > alto) INVISIBLE else VISIBLE
         }
         // La hora grande viaja a la esquina y ahí la releva la chica, que hace el último tramo encima de ella.
@@ -497,6 +498,7 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
         const val OCULTAS = "ocultas"
         const val PARA_HOY = "para_hoy"
         private const val CRECE_DOCK = 1.21f
+        private const val LUGAR_DEL_MENU = 150f
         private const val CRECE = 1.12f
         /** Dónde queda la fila elegida al bajar. */
         private const val PINZA = 182

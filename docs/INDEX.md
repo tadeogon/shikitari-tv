@@ -29,7 +29,7 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Renglon.kt`, `Ficha.kt`, `Caras.kt` | Una fila de fichas, una ficha, y el logo y color de cada app |
 | `Linea.kt` | La línea de luz que marca lo elegido (una sola en toda la app) |
 | `Movimiento.kt` | Resortes: todo lo que se mueve |
-| `Escena.kt`, `Fondo.kt` | El fondo (nítido y borroso) y los tres fondos con su luz |
+| `Escena.kt`, `Fondo.kt` | El fondo (nítido, y los pasos con que se desenfoca) y los tres fondos con su luz |
 | `Estilo.kt` | Medidas, letras y colores |
 | `Reloj.kt`, `Logo.kt` | La hora grande; el logo TF de un trazo y la mancha de luz (`Mancha`) que le da el resplandor en el protector y la presentación |
 | `Capa.kt`, `Columna.kt` | Base de los paneles y las listas de opciones |
@@ -38,7 +38,7 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Abiertas.kt` | Apps abiertas |
 | `Ajustes.kt` | Ajustes |
 | `Musica.kt`, `Isla.kt`, `MusicaPantalla.kt` | Qué suena, la isla y la música a pantalla completa |
-| `Clima.kt`, `Recomendacion.kt` | Pronóstico (ipwho.is + Open-Meteo) y serie del día (TVmaze) |
+| `Clima.kt`, `Recomendacion.kt`, `Catalogo.kt` | Pronóstico (ipwho.is + Open-Meteo), serie del día (TVmaze) y la lista de donde sale |
 | `Protector.kt`, `Dormir.kt`, `Arranque.kt`, `Despegue.kt` | Protector, temporizador, presentación al prender y salto al abrir una app |
 | `Apps.kt`, `Sistema.kt`, `Guardado.kt` | Lista de apps y su orden, datos de la tele, lo que se guarda |
 | `Puente.kt`, `Mando.kt` | Para el celular: nombres y dibujos de las apps, y las teclas por el camino rápido |
@@ -89,6 +89,7 @@ Código: `MiLauncherTV/app/src/main/java/com/milauncher/tv/` (`MainActivity.kt`,
 ## Teles y documentación
 | Dónde | Qué |
 |---|---|
+| `PachiTV/series/armar.py` | Arma `assets/series.bin`, las 8.500 series que se pueden recomendar. Correrlo antes de cada versión para sumar las nuevas |
 | `PachiTV/medir/cuadros.sh` | Mide en una tele de verdad cuántos cuadros llegan a tiempo y en qué se va cada uno (cómo usarlo, arriba en el archivo) |
 | `Notas/contexto.md` | Equipos, direcciones adb, versiones, lo aprendido |
 | `Registros/firestick-cambios.txt` | Cambios hechos en cada tele (anotar acá) |

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LightingColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
@@ -15,31 +16,35 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * El fondo. En el Inicio se ve entero, con una sombra abajo para que se lean las fichas; al bajar a las otras filas
- * o abrir un panel, se funde con la misma imagen borrosa y oscura.
+ * o abrir un panel, se desenfoca y se oscurece, como una cámara que cambia de foco.
  *
- * Las dos versiones se preparan una sola vez, fuera del hilo de la pantalla: después es mostrar una imagen (o dos,
- * mientras se funden), que es lo más barato que hay. La borrosa se guarda chiquita.
+ * Todo se prepara una sola vez, fuera del hilo de la pantalla: la imagen nítida y unos pasos cada vez más
+ * borrosos, guardados chiquitos. Así, mientras todo se mueve, cada cuadro muestra una sola imagen. Antes se fundía la
+ * nítida con la borrosa: eran dos pantallas enteras por cuadro, y a la placa de video del Chromecast no le alcanzaba.
  */
 class Escena(contexto: Context) : View(contexto) {
 
-    private var nitida: Bitmap? = null
-    private var borrosa: Bitmap? = null
+    /** [pasos] va de casi nítida a borrosa y oscura, cada uno para su altura del [velo]; [luz] es el brillo medio de cada imagen, empezando por la nítida. */
+    private class Imagen(val nitida: Bitmap, val pasos: List<Bitmap>, val alturas: FloatArray, val luz: FloatArray)
+
+    private var imagen: Imagen? = null
     private var deQuien: Fondo? = null
     /** El fondo anterior, mientras el nuevo aparece encima. */
-    private var viejas: Pair<Bitmap?, Bitmap?>? = null
+    private var vieja: Imagen? = null
     private val pintura = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private val destino = Rect()
     private val aparece = Vaiven(0f, 0.7f, 1f) {
-        if (it >= 1f) viejas = null
+        if (it >= 1f) vieja = null
         invalidate()
     }
 
     /** 0 = el fondo a la vista; 1 = borroso y oscuro. */
     private val velo = Vaiven(0f, 0.45f, 1f) { invalidate() }
-    /** 0 = normal; 1 = casi negro (música, ajustes). */
+    /** 0 = normal; 1 = casi negro (música). */
     private val noche = Vaiven(0f, 0.45f, 1f) { invalidate() }
 
     fun velar(v: Float, yaMismo: Boolean = false) = if (yaMismo) velo.poner(v) else velo.ir(v)
@@ -48,32 +53,32 @@ class Escena(contexto: Context) : View(contexto) {
     /** Prepara el fondo elegido si hace falta. */
     fun preparar() {
         val f = Fondo.actual
-        if (deQuien == f && nitida != null) return
+        if (deQuien == f && imagen != null) return
         deQuien = f
         val w = resources.displayMetrics.widthPixels
         val h = resources.displayMetrics.heightPixels
         Thread({
-            val (n, b) = try {
-                armar(context, f, w, h)
+            try {
+                armar(context, f, w, h) { nueva ->
+                    Handler(Looper.getMainLooper()).post {
+                        if (deQuien != f) return@post
+                        // Primero llega la nítida con su borrosa, y un instante después la misma con los pasos del medio.
+                        val esLaMisma = imagen?.nitida === nueva.nitida
+                        if (!esLaMisma) vieja = imagen
+                        imagen = nueva
+                        if (!esLaMisma) { aparece.poner(0f); aparece.ir(1f) }
+                    }
+                }
             } catch (e: OutOfMemoryError) {
-                null to null
-            }
-            Handler(Looper.getMainLooper()).post {
-                if (deQuien != f) return@post
-                viejas = if (nitida != null) nitida to borrosa else null
-                nitida = n
-                borrosa = b
-                aparece.poner(0f)
-                aparece.ir(1f)
+                // Sin fondo: queda negro, que es el color de la casa.
             }
         }, "fondo").start()
     }
 
     /** La tele pidió memoria: se suelta y se vuelve a armar al volver. */
     fun soltar() {
-        nitida = null
-        borrosa = null
-        viejas = null
+        imagen = null
+        vieja = null
         deQuien = null
     }
 
@@ -86,24 +91,34 @@ class Escena(contexto: Context) : View(contexto) {
     override fun onDraw(c: Canvas) {
         destino.set(0, 0, width, height)
         val a = aparece.valor.coerceIn(0f, 1f)
-        val anterior = viejas
-        if (anterior != null) pintar(c, anterior.first, anterior.second, 1f)
-        else if (nitida == null || a < 1f) c.drawColor(Color.BLACK)
-        pintar(c, nitida, borrosa, a)
-        if (noche.valor > 0.005f) c.drawColor((noche.valor.coerceIn(0f, 1f) * 200).toInt() shl 24)
+        val anterior = vieja
+        if (anterior != null) pintar(c, anterior, 1f)
+        else if (imagen == null || a < 1f) c.drawColor(Color.BLACK)
+        imagen?.let { pintar(c, it, a) }
     }
 
-    private fun pintar(c: Canvas, nitida: Bitmap?, borrosa: Bitmap?, a: Float) {
+    private fun pintar(c: Canvas, i: Imagen, a: Float) {
         val v = velo.valor.coerceIn(0f, 1f)
-        val soloBorrosa = borrosa != null && v > 0.995f
-        if (!soloBorrosa) nitida?.let {
-            pintura.alpha = (a * 255).toInt()
-            c.drawBitmap(it, null, destino, pintura)
+        val n = i.pasos.size
+        val k = i.alturas.count { v >= it - 0.002f }
+        val desde = if (k == 0) 0f else i.alturas[k - 1]
+        val resto = if (k == n) 0f else (v - desde) / (i.alturas[k] - desde)
+        if (k == n) pintar(c, i.pasos[n - 1], a, 1f)
+        else if (k == 0 || v >= DESPACIO) {
+            // Al empezar y al terminar el movimiento es lento y un escalón se vería: ahí sí se funde una con la que sigue.
+            pintar(c, if (k == 0) i.nitida else i.pasos[k - 1], a, 1f)
+            if (resto > 0.02f) pintar(c, i.pasos[k], a * resto, 1f)
+        } else {
+            // En el medio pasa rápido: una sola imagen, con la luz bajando de a poco hacia la siguiente.
+            pintar(c, i.pasos[k - 1], a, mezclar(1f, i.luz[k + 1] / i.luz[k], resto))
         }
-        if (v > 0.005f) borrosa?.let {
-            pintura.alpha = ((if (soloBorrosa) a else a * v) * 255).toInt()
-            c.drawBitmap(it, null, destino, pintura)
-        }
+    }
+
+    private fun pintar(c: Canvas, b: Bitmap, a: Float, luz: Float) {
+        val m = (luz * (1 - noche.valor.coerceIn(0f, 1f) * 0.784f) * 255).roundToInt().coerceIn(0, 255)
+        pintura.alpha = (a * 255).toInt()
+        pintura.colorFilter = if (m == 255) null else LightingColorFilter(Color.rgb(m, m, m), 0)
+        c.drawBitmap(b, null, destino, pintura)
     }
 
     companion object {
@@ -146,7 +161,15 @@ class Escena(contexto: Context) : View(contexto) {
             foto.recycle()
         }
 
-        private fun armar(c: Context, f: Fondo, w: Int, h: Int): Pair<Bitmap, Bitmap> {
+        /** Cada paso: a qué parte del tamaño se guarda, y con cuánto y cuántas veces se difumina. Después del último viene la borrosa. */
+        private val PASOS = arrayOf(
+            intArrayOf(4, 0, 0), intArrayOf(4, 1, 1), intArrayOf(4, 2, 2), intArrayOf(8, 2, 1), intArrayOf(8, 2, 3), intArrayOf(8, 3, 3), intArrayOf(8, 4, 3),
+        )
+        private val ALTURAS = floatArrayOf(0.08f, 0.17f, 0.27f, 0.38f, 0.49f, 0.6f, 0.75f, 1f)
+        /** Desde acá el velo va frenando. */
+        private const val DESPACIO = 0.6f
+
+        private fun armar(c: Context, f: Fondo, w: Int, h: Int, lista: (Imagen) -> Unit) {
             val entera = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val lienzo = Canvas(entera)
             pintarImagen(c, f, lienzo, w, h)
@@ -154,9 +177,9 @@ class Escena(contexto: Context) : View(contexto) {
             // La borrosa sale de la imagen limpia.
             val cw = w / 8
             val ch = h / 8
-            val chica = Bitmap.createScaledBitmap(entera, cw, ch, true)
-            Borroso.aplicar(chica, 7, 3)
-            Canvas(chica).apply {
+            val borrosa = Bitmap.createScaledBitmap(entera, cw, ch, true)
+            Borroso.aplicar(borrosa, 7, 3)
+            Canvas(borrosa).apply {
                 drawColor(0x8C000000.toInt())
                 drawRect(0f, 0f, cw.toFloat(), ch.toFloat(), Paint().apply {
                     shader = LinearGradient(0f, 0f, 0f, ch.toFloat(), intArrayOf(0x8C000000.toInt(), 0x33000000, 0x8C000000.toInt()), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
@@ -165,11 +188,42 @@ class Escena(contexto: Context) : View(contexto) {
 
             sombrear(lienzo, w, h)
 
-            // Sin transparencia, la placa de video las copia sin mezclarlas con lo de abajo.
+            val media = Bitmap.createScaledBitmap(entera, w / 2, h / 2, true)
+            val cuarto = Bitmap.createScaledBitmap(media, w / 4, h / 4, true)
+            val octavo = Bitmap.createScaledBitmap(cuarto, cw, ch, true)
+            media.recycle()
+
+            // Guardadas en la placa de video no ocupan memoria dos veces, y sin transparencia no se mezclan con lo de abajo.
             entera.setHasAlpha(false)
-            chica.setHasAlpha(false)
-            // Guardadas en la placa de video: no ocupan memoria dos veces.
-            return enPlaca(entera) to enPlaca(chica)
+            borrosa.setHasAlpha(false)
+            val nitida = enPlaca(entera)
+            val ultima = enPlaca(borrosa.copy(Bitmap.Config.ARGB_8888, false))
+            lista(Imagen(nitida, listOf(ultima), floatArrayOf(1f), floatArrayOf(1f, 1f)))
+
+            // Los pasos salen de la imagen con su sombra, y cada uno tiene un poco más de la borrosa.
+            val mezcla = Paint(Paint.FILTER_BITMAP_FLAG)
+            val pasos = PASOS.mapIndexed { i, (parte, radio, vueltas) ->
+                val b = (if (parte == 4) cuarto else octavo).copy(Bitmap.Config.ARGB_8888, true)
+                if (radio > 0) Borroso.aplicar(b, radio, vueltas)
+                mezcla.alpha = (255 * ALTURAS[i]).roundToInt()
+                Canvas(b).drawBitmap(borrosa, null, Rect(0, 0, b.width, b.height), mezcla)
+                b.apply { setHasAlpha(false) }
+            }
+            val luz = floatArrayOf(brillo(cuarto)) + pasos.map { brillo(it) } + brillo(borrosa)
+            lista(Imagen(nitida, pasos.map { enPlaca(it) } + ultima, ALTURAS, luz))
+            for (b in arrayOf(cuarto, octavo, borrosa)) b.recycle()
+        }
+
+        /** El brillo medio, salteando puntos. Nunca 0, para poder dividir. */
+        private fun brillo(b: Bitmap): Float {
+            var suma = 0L
+            var n = 0
+            for (y in 0 until b.height step 6) for (x in 0 until b.width step 6) {
+                val p = b.getPixel(x, y)
+                suma += Color.red(p) * 3 + Color.green(p) * 6 + Color.blue(p)
+                n++
+            }
+            return suma / 10f / n + 0.5f
         }
 
         fun enPlaca(b: Bitmap): Bitmap {

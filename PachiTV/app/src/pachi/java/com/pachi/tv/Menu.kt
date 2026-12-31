@@ -2,16 +2,15 @@ package com.pachi.tv
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Shader
 import android.text.TextPaint
 import android.view.KeyEvent
 import android.view.View
 import kotlin.math.roundToInt
 
 /**
- * El menú: las secciones en letra grande, a la izquierda, sin caja. El Inicio se corre para hacerle lugar.
+ * El menú: las secciones en letra grande, a la izquierda, sin caja. El Inicio se corre para hacerle lugar y apaga lo que
+ * quedaría abajo de las palabras.
  * Elegir una sección baja hasta ella; no hay páginas distintas.
  */
 class Menu(casa: MainActivity, secciones: List<Pair<String, String>>, actual: String, acciones: List<Opcion>) : Capa(casa) {
@@ -45,18 +44,9 @@ class Menu(casa: MainActivity, secciones: List<Pair<String, String>>, actual: St
     }
 
     private val columna = Columna(casa)
-    private val sombra = object : View(casa) {
-        private val p = Paint(Paint.DITHER_FLAG)
-        override fun hasOverlappingRendering() = false
-        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-            p.shader = LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(0xF2000000.toInt(), 0xE0000000.toInt(), 0x00000000), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-        }
-        override fun onDraw(c: Canvas) = c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), p)
-    }
     private val inicial: Int
 
     init {
-        addView(sombra)
         addView(columna)
         val palabras = secciones.map { (clave, titulo) -> Palabra(titulo, true, 0) { casa.sacar(this); if (clave.isEmpty()) casa.inicio.volverArriba() else casa.inicio.irA(clave) } }
         for (p in palabras) columna.sumar(p, dp(44), ancho = p.ancho)
@@ -69,8 +59,7 @@ class Menu(casa: MainActivity, secciones: List<Pair<String, String>>, actual: St
         columna.elegir(inicial, yaMismo = true)
     }
 
-        override fun onLayout(cambio: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        sombra.layout(0, 0, dp(620), b)
+    override fun onLayout(cambio: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val alto = columna.altoTotal.coerceAtMost(b - dp(64))
         columna.measure(MeasureSpec.makeMeasureSpec(dp(340), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(alto, MeasureSpec.EXACTLY))
         val y = (b - alto) / 2
@@ -79,7 +68,6 @@ class Menu(casa: MainActivity, secciones: List<Pair<String, String>>, actual: St
 
     override fun mover(p: Float) {
         val a = p.coerceIn(0f, 1f)
-        sombra.alpha = a
         columna.alpha = a
         columna.translationX = (1 - p) * -dp(40f)
         casa.inicio.correrse(p)

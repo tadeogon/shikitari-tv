@@ -1,6 +1,6 @@
 # Mide en una tele de verdad cuántos cuadros de Ziota llegan a tiempo, parte por parte, y en qué se va cada uno.
 # Uso: adb push cuadros.sh /data/local/tmp/  y después  adb shell sh /data/local/tmp/cuadros.sh
-# Dura unos 25 segundos y maneja la tele sola: correrlo solo si nadie la está usando. No cambia nada.
+# Dura unos 30 segundos y maneja la tele sola: correrlo solo si nadie la está usando. No cambia nada.
 # pantalla = armar el cuadro; dibujo = mandarlo a la placa de video; placa = pintarlo. Cada cuadro tiene 16,6 ms.
 P=com.pachi.tv
 limpiar(){ dumpsys gfxinfo $P reset > /dev/null; }
@@ -15,15 +15,20 @@ NF>14&&$1=="0"{v=$c["IntendedVsync"]+0;if(v<=ult)next
 END{if(!n){print S": sin cuadros";exit}
  printf "%s: %d cuadros, seguidos %d, salta uno %d, salta mas %d | medio/p90 ms: pantalla %.1f/%.1f, dibujo %.1f/%.1f, placa %.1f/%.1f, espera %.1f/%.1f, total %.1f/%.1f\n",S,n,uno,dos,tres,p(ui,n,.5),p(ui,n,.9),p(rt,n,.5),p(rt,n,.9),p(gp,n,.5),p(gp,n,.9),p(dq,n,.5),p(dq,n,.9),p(tot,n,.5),p(tot,n,.9)}'; limpiar; }
 k(){ for t in "$@"; do input keyevent $t; done; }
-am start -n $P/.MainActivity > /dev/null 2>&1; sleep 3; limpiar
+# Vuelve al Inicio, arriba de todo y sin nada abierto, y pone la cuenta en cero.
+inicio(){ am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $P/.MainActivity > /dev/null 2>&1; sleep 2; limpiar; }
+inicio
 k DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT; sleep 1; ver "derecha"
 k DPAD_LEFT DPAD_LEFT DPAD_LEFT; sleep 1; limpiar
 k DPAD_DOWN; sleep 1; ver "baja a la segunda fila"
 k DPAD_DOWN DPAD_DOWN; sleep 1; ver "baja dos mas"
 k BACK; sleep 1.5; ver "vuelve arriba"
-k DPAD_UP; sleep 0.7; ver "sube"
-sleep 1; ver "abierto y quieto"
-k BACK; sleep 1.2; ver "cierra"
+inicio
 k BACK; sleep 1.2; ver "abre el menu"
 k BACK; sleep 1.2; ver "cierra el menu"
+# Con un tema sonando o en pausa, la primera flecha va a la barra de musica y la segunda abre el Centro de Control.
+if dumpsys media_session | grep -q "state=PlaybackState {state=[236]"; then k DPAD_UP; sleep 1.2; ver "barra de musica"; fi
+k DPAD_UP; sleep 1.2; ver "abre el Centro"
+k BACK; sleep 1.2; ver "cierra el Centro"
+inicio
 sleep 2; ver "quieto"
