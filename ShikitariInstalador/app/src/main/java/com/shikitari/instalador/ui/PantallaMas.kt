@@ -119,7 +119,13 @@ fun PantallaLauncher(app: EstadoApp, cual: Launcher, volver: () -> Unit, elegirP
         app.ejecutar(titulo) { pasos().let { if ("No se pudo instalar" in it) it else (it + "\n" + app.afinar(paquete)).trim() } }
     }
     val todo = {
-        instalar("Dejando ${cual.nombre} lista") { if (cual == Launcher.SHIKITARI) app.acciones.todoEnUno() else app.acciones.todoEnUnoModelo(modelo) }
+        instalar("Dejando ${cual.nombre} lista") {
+            when (cual) {
+                Launcher.ZIOTA -> app.todoZiota()
+                Launcher.SHIKITARI -> app.acciones.todoEnUno()
+                Launcher.SOLARI -> app.acciones.todoEnUnoModelo(modelo)
+            }
+        }
     }
     Pagina(cual.nombre, volver, pie = { Boton("Instalar y dejar listo", todo) }) {
         Foto(cual.foto, 18.dp, Modifier.padding(top = 18.dp))
@@ -148,7 +154,7 @@ fun PantallaLauncher(app: EstadoApp, cual: Launcher, volver: () -> Unit, elegirP
             Fila("Solo instalar y dar los permisos", icono = R.drawable.i_bajar) {
                 instalar("Instalando ${cual.nombre}") { listOf(app.acciones.instalarModelo(modelo), app.acciones.prepararModelo(modelo)).joinToString("\n") }
             }
-            Fila("Solo hacer que Inicio la abra", icono = R.drawable.i_inicio) { app.ejecutar("Usar ${cual.nombre} con Inicio") { app.acciones.usarModeloConInicio(modelo) } }
+            Fila("Solo hacer que Inicio la abra", icono = R.drawable.i_inicio) { app.ejecutar("Usar ${cual.nombre} con Inicio") { if (cual == Launcher.ZIOTA) app.inicioZiota() else app.acciones.usarModeloConInicio(modelo) } }
         }
     }
 }

@@ -421,6 +421,24 @@ class EstadoApp(contextoActividad: Context) {
         return if ("Success" in r) "Puesta a punto para esta tele ✓" else ""
     }
 
+    /**
+     * En un Fire TV, Ziota se entera del botón Inicio por el registro del sistema, y así llega antes de que se vea la
+     * pantalla de Amazon. Este permiso vale desde que la app arranca: por eso se da antes de actualizarla y, si es nueva,
+     * antes de prenderle el botón Inicio.
+     */
+    private fun darRegistro() = tv.leerSuave("[ \"$(getprop ro.product.manufacturer)\" = Amazon ] && pm grant ${AccionesTv.PACHI.paquete} android.permission.READ_LOGS", 10)
+
+    fun todoZiota(): String {
+        darRegistro()
+        return listOf(acciones.instalarModelo(AccionesTv.PACHI), acciones.prepararModelo(AccionesTv.PACHI), inicioZiota()).joinToString("\n")
+    }
+
+    /** El botón Inicio abre Ziota. */
+    fun inicioZiota(): String {
+        darRegistro()
+        return acciones.usarModeloConInicio(AccionesTv.PACHI)
+    }
+
     /** Qué versión de una pantalla de inicio tiene la tele y cuál trae esta app. Tarda un poco: llamar desde atrás. */
     fun notaDeVersion(paquete: String, archivo: String): String? {
         if (conectada == null) return null
