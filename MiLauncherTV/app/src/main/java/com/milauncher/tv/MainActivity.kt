@@ -669,18 +669,25 @@ class MainActivity : Activity() {
     private fun tienePermisoAjustes() =
         packageManager.checkPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS, packageName) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
-    private fun servicioInicioActivo() =
-        Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)?.contains(servicioInicio) == true
+    /** Los servicios de accesibilidad prendidos (uno de ellos es el del botón Inicio). */
+    private fun serviciosPrendidos() =
+        (Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").split(':').filter { it.isNotBlank() }
+
+    private fun servicioInicioActivo() = servicioInicio in serviciosPrendidos()
+
+    /** Las otras pantallas de inicio de la casa. El botón Inicio lo maneja una sola: si son dos, se tapan entre ellas. */
+    private fun esDeOtra(servicio: String) = servicio.substringBefore('/') in setOf("com.pachi.tv", "com.pachi.tv.trabajo")
 
     /** Si el servicio del botón Inicio se apagó solo, lo vuelve a prender (solo con el permiso otorgado por ADB). */
     private fun asegurarServicioInicio() {
-        if (BotonInicioService.esFireTv(this) || !tienePermisoAjustes() || !prefs.getBoolean("boton_inicio", true) || servicioInicioActivo()) return
+        if (BotonInicioService.esFireViejo(this) || !tienePermisoAjustes() || !prefs.getBoolean("boton_inicio", true)) return
+        // Con otra manejando el botón no se apagó solo: se eligió la otra (desde el celular).
+        if (serviciosPrendidos().any { it == servicioInicio || esDeOtra(it) }) return
         cambiarServicioInicio(true)
     }
 
     private fun cambiarServicioInicio(activar: Boolean) {
-        val actuales = (Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "")
-            .split(':').filter { it.isNotBlank() && it != servicioInicio }
+        val actuales = serviciosPrendidos().filter { it != servicioInicio && !(activar && esDeOtra(it)) }
         val nuevos = if (activar) actuales + servicioInicio else actuales
         Settings.Secure.putString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, nuevos.joinToString(":"))
         Settings.Secure.putInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, if (nuevos.isEmpty()) 0 else 1)
@@ -940,11 +947,11 @@ class MainActivity : Activity() {
         })
 
         contenido.addView(tituloSeccion("Botón Inicio del control", R.drawable.ic_config))
-        val fireTv = BotonInicioService.esFireTv(this)
+        val fireViejo = BotonInicioService.esFireViejo(this)
         contenido.addView(filaAjuste("Abrir Shikitari TV con Inicio", {
-            if (if (fireTv) BotonInicioService.activado(this) else servicioInicioActivo()) "Activado" else "Desactivado"
+            if (if (fireViejo) BotonInicioService.activado(this) else servicioInicioActivo()) "Activado" else "Desactivado"
         }) {
-            if (fireTv) {
+            if (fireViejo) {
                 prefs.edit().putBoolean("boton_inicio", !BotonInicioService.activado(this)).commit()
                 BotonInicioService.iniciarSiCorresponde(this)
             } else if (permiso) {
