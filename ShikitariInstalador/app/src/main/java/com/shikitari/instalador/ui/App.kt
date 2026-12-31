@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -132,6 +133,10 @@ fun AppShikitari(app: EstadoApp, control: EstadoControl, archivos: EstadoArchivo
             delay(control.esperaVideo())
             control.probarVideo()
         }
+    }
+    DisposableEffect(mirando) {
+        if (mirando) control.viendoLaTele(true)
+        onDispose { if (mirando) control.viendoLaTele(false) }
     }
     // Si la app no deja ver su imagen, la luz es la de sus colores. Y se mira cada tanto cuál es, porque no hay otra forma de notarlo.
     val cara = control.abierta?.let { control.caras.de(it) }

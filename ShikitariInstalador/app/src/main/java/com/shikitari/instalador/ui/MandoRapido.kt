@@ -1,11 +1,15 @@
 package com.shikitari.instalador.ui
 
-import io.github.muntashirakon.adb.Canales
+import android.content.Context
+import android.net.wifi.WifiManager
 import com.shikitari.instalador.ConexionTv
 import io.github.muntashirakon.adb.AdbStream
+import io.github.muntashirakon.adb.Canales
 import java.io.IOException
 import java.io.OutputStream
+import java.net.InetAddress
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -20,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Mientras está abierto, cada unos segundos se le dice que el celular sigue ahí: si el Wi-Fi los deja incomunicados, el
  * ayudante se da cuenta y lo destraba desde la tele (ver Mando.kt, en Ziota).
  */
-class MandoRapido(private val tv: ConexionTv) {
+class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
     private class Abierto(val tele: String, val canal: AdbStream, val salida: OutputStream)
 
     @Volatile private var abierto: Abierto? = null
@@ -107,6 +111,32 @@ class MandoRapido(private val tv: ConexionTv) {
         false
     }
 
+    private var viendoA = ""
+    private var alTerminar: Future<*>? = null
+
+    /**
+     * Mientras llega la imagen de la tele [ip], se mandan tanto que el celular arma con ella un enlace directo de Wi-Fi, sin
+     * el router en el medio (TDLS). Cuando la imagen termina (null) lo deja abierto más de un minuto, y como ya se duerme de
+     * a ratos, una parte de lo que se mandan no llega. Por eso lo sueltan los dos a la vez apenas termina. Antes no sirve:
+     * con la imagen andando lo vuelve a armar en un segundo. Y si lo suelta uno solo, el otro le sigue hablando por ahí.
+     */
+    @Synchronized
+    fun viendo(ip: String?) {
+        if (ip == null || ip == viendoA) alTerminar?.cancel(false)
+        if (ip != null) { viendoA = ip; return }
+        val tele = viendoA.ifEmpty { return }
+        alTerminar = try { hilo.schedule({ soltarEnlace(tele) }, CALMA, TimeUnit.MILLISECONDS) } catch (e: RejectedExecutionException) { null }
+    }
+
+    private fun soltarEnlace(ip: String) {
+        try {
+            (contexto.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).setTdlsEnabled(InetAddress.getByName(ip), false)
+        } catch (e: Exception) {
+            return // Si acá no se puede, allá tampoco: soltarlo de un solo lado es peor.
+        }
+        sirve(ip)?.let { escribir(it, SOLTAR) }
+    }
+
     fun cerrar() {
         val a = abierto ?: return
         abierto = null
@@ -114,14 +144,19 @@ class MandoRapido(private val tv: ConexionTv) {
     }
 
     /** Para siempre: se cierra la app. */
+    @Synchronized
     fun apagar() {
+        val falta = alTerminar?.isDone == false
         hilo.shutdownNow()
-        cerrar()
+        Thread { if (falta) soltarEnlace(viendoA); cerrar() }.start()
     }
 
     private companion object {
-        /** Cada cuántos segundos se avisa. Mando corta el enlace trabado a los 10 sin noticias. */
+        /** Cada cuántos segundos se avisa. */
         const val LATIDO = 4L
         const val SIGO_ACA = "."
+        /** Cuánto se espera desde que terminó la imagen, en milisegundos: que ya no quede nada de ella dando vueltas. */
+        const val CALMA = 2000L
+        const val SOLTAR = "soltar"
     }
 }

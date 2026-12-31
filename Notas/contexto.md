@@ -28,7 +28,9 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 - Android 14 (Chromecast) y Fire OS no dejan que una app cierre otra: Apps abiertas lleva a "Forzar detención" en la información de la app.
 - El celular Samsung corta la red de la app 5 s después de salir de ella; la app reconecta rápido al volver.
 - Cuando el Fire Stick se despierta puede quedar en la pantalla de Amazon; Ziota aparece al mover el control.
-- Si el celular y el Fire Stick no se ven entre ellos, pero cada uno anda bien con el resto de la casa: es un enlace directo de Wi-Fi (TDLS) que quedó trabado después de mucho video. El ping falla en los dos sentidos y `ip neigh` los muestra bien. Se destraba desde el Fire (`ProbarWifi <ip del celular> cortar`, en `ShikitariInstalador/app/src/debug/`) o desenchufándolo 10 segundos. Desde Ziota 2.0.6 lo corta sola (`Mando.kt`).
+- **El celular y el Fire Stick no se ven entre ellos, pero cada uno anda bien con el resto de la casa:** es el enlace directo de Wi-Fi (TDLS). Lo arma el celular mientras le llega la imagen de la tele, y al cerrar la app lo deja abierto más de un minuto: en ese rato se pierde entre el 20 y el 40 % de lo que se mandan. Una vez (31/12, 14:15) quedó trabado 11 minutos.
+  - Soltarlo desde un solo lado lo empeora (un minuto de corte total). Con la imagen andando se vuelve a armar en un segundo. Desde la 5.0.5 y la 2.0.6 lo sueltan los dos a la vez a los 2 segundos de terminar la imagen (`MandoRapido.kt` y `Mando.kt`).
+  - Si queda trabado: esperar un minuto; si no vuelve, desenchufar el Fire Stick 10 segundos. Para mirarlo: `ProbarWifi` (en `ShikitariInstalador/app/src/debug/`) y `logcat | grep TDLS` en el Fire.
 - Lo que se abre en la tele con `shell:` se muere cuando se corta la conexión: para que siga hay que empezar con `trap '' HUP`.
 
 - Ziota 2.0 y el instalador 5.0 cambiaron todo el diseño (`docs/DISENO.md`). El celular le pide a Ziota los dibujos de las apps (`Puente.kt`) y le manda las teclas por un camino rápido (`Mando.kt`); si la tele tiene una Ziota vieja, usa lo de antes.

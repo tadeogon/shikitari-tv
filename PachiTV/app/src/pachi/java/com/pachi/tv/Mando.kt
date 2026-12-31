@@ -4,11 +4,13 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.Bundle
 import android.os.IBinder
+import android.os.Process
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.InputEvent
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import java.io.File
 import java.lang.reflect.Method
 
 /**
@@ -20,14 +22,14 @@ import java.lang.reflect.Method
  * Contesta «listo» y después lee una tecla por renglón: KEYCODE_DPAD_UP, o larga:KEYCODE_DPAD_CENTER para mantenerla.
  * Cuando el celular corta, se apaga solo. No forma parte de la app: corre aparte.
  *
- * Si además le pasan la dirección del celular (… Mando 192.168.100.74), cuida que el Wi-Fi no los deje incomunicados:
- * ver [cuidarEnlace].
+ * Si además le pasan la dirección del celular (… Mando 192.168.100.74), cuida que el Wi-Fi no los deje incomunicados
+ * (ver [cuidarEnlace]). El celular le manda un punto cada unos segundos para que sepa que sigue ahí.
  */
 object Mando {
     private const val LARGA = "larga:"
-    /** A cuántos milisegundos de quedarse sin noticias, y de que el celular se fue, se corta el enlace directo. */
-    private val AL_CALLARSE = longArrayOf(10_000, 20_000, 40_000, 90_000)
-    private val AL_IRSE = longArrayOf(500, 5_000, 10_000, 20_000)
+    private const val SOLTAR = "soltar"
+    /** A cuántos milisegundos de la última noticia del celular se mira si todavía contesta. */
+    private val MIRADAS = longArrayOf(80_000, 120_000, 200_000)
 
     private lateinit var gestor: Any
     private lateinit var inyectar: Method
@@ -47,11 +49,12 @@ object Mando {
         }
         println("listo")
         System.out.flush()
-        val cuidador = args.firstOrNull { it.isNotEmpty() }?.let { cuidarEnlace(it) }
+        celular = args.firstOrNull().orEmpty()
+        val cuidador = if (celular.isEmpty()) null else { apagarAnteriores(); cuidarEnlace() }
         try {
             System.`in`.bufferedReader().forEachLine {
                 oido = SystemClock.elapsedRealtime()
-                renglon(it.trim())
+                if (it.trim() == SOLTAR) soltarEnlace() else renglon(it.trim())
             }
         } catch (e: Exception) {
             // Se cortó la conexión.
@@ -62,31 +65,54 @@ object Mando {
         System.exit(0)
     }
 
+    private var celular = ""
     /** Cuándo se supo algo del celular por última vez, y si ya cortó. */
     @Volatile private var oido = SystemClock.elapsedRealtime()
     @Volatile private var seFue = false
 
     /**
-     * Con el video en vivo, el celular y la tele se pasan tanto que el Wi-Fi les arma un enlace directo, sin el router en el
-     * medio (TDLS). En el Fire Stick puede quedar trabado cuando el celular lo suelta, y desde ahí no se ven más entre ellos,
-     * aunque con el resto de la casa anden bien. Se destraba cortándolo desde la tele, y para eso el celular manda un renglón
-     * cada 4 segundos: si se calla, o cuando se va, se corta. Si no había nada trabado, no pasa nada.
+     * Con la imagen en vivo, el celular arma con la tele un enlace directo de Wi-Fi, sin el router en el medio (TDLS). Cuando
+     * termina, lo sueltan los dos a la vez (él lo pide con [SOLTAR]). Pero si el celular se va de golpe y el aviso se pierde,
+     * el Fire Stick le puede seguir hablando por ahí para siempre: no se ven más entre ellos, aunque con el resto de la casa
+     * anden bien. Por eso, si no se sabe más nada de él, se mira si contesta y, si no, se lo suelta acá.
+     *
+     * No antes de tiempo: mientras el celular todavía lo tiene abierto (un minuto, más o menos), soltarlo de este lado solo
+     * los deja sin verse hasta que él también lo suelte.
      */
-    private fun cuidarEnlace(celular: String) = Thread {
-        var cortes = 0
+    private fun cuidarEnlace() = Thread {
+        var miradas = 0
         while (true) {
-            Thread.sleep(500)
-            val marcas = if (seFue) AL_IRSE else AL_CALLARSE
+            Thread.sleep(1_000)
             val van = SystemClock.elapsedRealtime() - oido
             when {
-                van < marcas.first() -> cortes = 0
-                cortes < marcas.size -> if (van >= marcas[cortes]) { cortes++; cortarEnlace(celular) }
+                van < MIRADAS.first() -> miradas = 0
+                miradas < MIRADAS.size -> if (van >= MIRADAS[miradas]) {
+                    miradas++
+                    if (!contesta()) soltarEnlace() else if (seFue) return@Thread
+                }
                 seFue -> return@Thread
             }
         }
     }.apply { start() }
 
-    private fun cortarEnlace(celular: String) = try {
+    /** De cada celular alcanza con uno: si volvió enseguida, el de antes todavía está esperando para mirar. */
+    private fun apagarAnteriores() = File("/proc").listFiles()?.forEach {
+        val pid = it.name.toIntOrNull()
+        if (pid == null || pid == Process.myPid()) return@forEach
+        val partes = try { File(it, "cmdline").readText().split('\u0000') } catch (e: Exception) { return@forEach }
+        if (Mando::class.java.name in partes && celular in partes) Process.killProcess(pid)
+    }
+
+    private fun contesta() = try {
+        ProcessBuilder("ping", "-c", "4", "-W", "1", celular).redirectErrorStream(true).start().run {
+            inputStream.readBytes()
+            waitFor() == 0
+        }
+    } catch (e: Exception) {
+        true // Esta tele no tiene ping: mejor no tocar nada.
+    }
+
+    private fun soltarEnlace() = try {
         val wifi = sistema("wifi", "android.net.wifi.IWifiManager")
         wifi.javaClass.getMethod("enableTdls", String::class.java, Boolean::class.javaPrimitiveType).invoke(wifi, celular, false)
     } catch (e: Throwable) {
