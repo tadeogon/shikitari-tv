@@ -2,8 +2,7 @@ package com.shikitari.instalador.ui
 
 import io.github.muntashirakon.adb.Canales
 import android.media.MediaCodec
-import android.media.MediaFormat
-import android.os.Build
+import android.os.SystemClock
 import android.view.Surface
 import com.shikitari.instalador.ConexionTv
 import io.github.muntashirakon.adb.AdbStream
@@ -76,10 +75,12 @@ class VideoTv(
             }
         }, "video-tv-salida")
         try {
-            val formato = MediaFormat.createVideoFormat("video/avc", ANCHO, ALTO)
-            // Los decodificadores viejos fallan si no conocen este pedido.
-            if (Build.VERSION.SDK_INT >= 30 && dec.name.startsWith("c2.")) formato.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
-            dec.configure(formato, superficie, null, 0)
+            try {
+                dec.configure(RecetaVideo.formato(ANCHO, ALTO, dec.name), superficie, null, 0)
+            } catch (e: RuntimeException) { // no le gustó algún pedido: sin ninguno
+                dec.reset()
+                dec.configure(RecetaVideo.formato(ANCHO, ALTO, dec.name, apurado = false), superficie, null, 0)
+            }
             dec.start()
             salida.start()
 
@@ -102,6 +103,10 @@ class VideoTv(
 
             var buf = ByteArray(512 * 1024)
             var largo = 0
+            var imagenes = 0
+            var primera = ByteArray(0)
+            var llego = 0L
+            var repetida = 0
             while (activo) {
                 val nuevo = cola.poll(QUIETO_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
                 if (nuevo != null) {
@@ -109,6 +114,12 @@ class VideoTv(
                     if (largo + nuevo.size > buf.size) buf = buf.copyOf(maxOf(buf.size * 2, largo + nuevo.size))
                     System.arraycopy(nuevo, 0, buf, largo, nuevo.size)
                     largo += nuevo.size
+                }
+                // Con la tele quieta llega una sola imagen, y hay decodificadores que se guardan las primeras: se les da la
+                // misma hasta que la sueltan. (El del Galaxy la muestra enseguida, ver RecetaVideo.)
+                if (imagenes == 1 && !mostro.get() && repetida < 6 && SystemClock.uptimeMillis() > llego + 300 + 150 * repetida) {
+                    poner(dec, 0, OTRA_IMAGEN, primera)
+                    repetida++
                 }
                 if (largo == 0) continue
                 // Lo que hay que tener siempre: los datos arrancan con 00 00 01. Si no, algo se perdió
@@ -125,7 +136,11 @@ class VideoTv(
                 for (k in 0 until completos) {
                     val desde = cortes[k]
                     val fin = if (k + 1 < cortes.size) cortes[k + 1] else largo
-                    meter(dec, buf, desde, fin - desde)
+                    val tipo = meter(dec, buf, desde, fin - desde)
+                    if ((tipo == 5 || tipo == 1) && imagenes++ == 0) {
+                        primera = buf.copyOfRange(desde, fin)
+                        llego = SystemClock.uptimeMillis()
+                    }
                 }
                 val resto = if (completos == cortes.size) largo else cortes[completos]
                 val quedan = largo - resto
@@ -164,23 +179,24 @@ class VideoTv(
         largo >= 3 && b[0].toInt() == 0 && b[1].toInt() == 0 &&
             (b[2].toInt() == 1 || (largo >= 4 && b[2].toInt() == 0 && b[3].toInt() == 1))
 
-    private fun meter(dec: MediaCodec, b: ByteArray, desde: Int, largo: Int) {
-        if (largo <= 4) return
+    /** Le da al decodificador un pedazo del video. Devuelve de qué tipo era. */
+    private fun meter(dec: MediaCodec, b: ByteArray, desde: Int, largo: Int): Int {
+        if (largo <= 4) return 0
+        val cabecera = if (b[desde + 2].toInt() == 1) desde + 3 else desde + 4
+        val pedazo = b.copyOfRange(cabecera, desde + largo)
+        // 7 = SPS y 8 = PPS: la «receta» del video, que va antes de las imágenes (5 = entera, 1 = lo que cambió).
+        val tipo = pedazo[0].toInt() and 0x1f
+        poner(dec, if (tipo == 7 || tipo == 8) MediaCodec.BUFFER_FLAG_CODEC_CONFIG else 0, EMPIEZA, if (tipo == 7) RecetaVideo.sinEspera(pedazo) else pedazo)
+        return tipo
+    }
+
+    private fun poner(dec: MediaCodec, marca: Int, vararg partes: ByteArray) {
         // Nunca se saltea un pedazo: si se pierde uno, la imagen queda rota hasta reabrir.
         val i = dec.dequeueInputBuffer(1_000_000)
         if (i < 0) throw IOException("el decodificador no da abasto")
         val destino = dec.getInputBuffer(i) ?: throw IOException("sin lugar en el decodificador")
         destino.clear()
-        val cabecera = if (b[desde + 2].toInt() == 1) desde + 3 else desde + 4
-        // 7 = SPS y 8 = PPS: la «receta» del video, que va antes de las imágenes.
-        val tipo = b[cabecera].toInt() and 0x1f
-        if (tipo == 7) {
-            destino.put(byteArrayOf(0, 0, 0, 1))
-            destino.put(RecetaVideo.sinEspera(b.copyOfRange(cabecera, desde + largo)))
-        } else {
-            destino.put(b, desde, largo)
-        }
-        val marca = if (tipo == 7 || tipo == 8) MediaCodec.BUFFER_FLAG_CODEC_CONFIG else 0
+        for (p in partes) destino.put(p)
         dec.queueInputBuffer(i, 0, destino.position(), System.nanoTime() / 1000, marca)
     }
 
@@ -190,5 +206,8 @@ class VideoTv(
         const val BITS = 2_000_000
         /** Cuánto silencio hace falta para dar por terminada la imagen que está llegando. */
         const val QUIETO_MS = 35L
+        private val EMPIEZA = byteArrayOf(0, 0, 0, 1)
+        /** Va adelante de una imagen para que el decodificador la tome como otra, aunque sea igual a la anterior. */
+        val OTRA_IMAGEN = byteArrayOf(0, 0, 0, 1, 9, 0xF0.toByte())
     }
 }

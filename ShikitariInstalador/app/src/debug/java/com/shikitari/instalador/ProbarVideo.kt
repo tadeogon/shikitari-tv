@@ -1,8 +1,8 @@
 package com.shikitari.instalador
 
 import android.media.MediaCodec
-import android.media.MediaFormat
 import com.shikitari.instalador.ui.RecetaVideo
+import com.shikitari.instalador.ui.VideoTv
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -23,12 +23,12 @@ object ProbarVideo {
         val cortes = (0 until datos.size - 3).filter { datos[it].toInt() == 0 && datos[it + 1].toInt() == 0 && datos[it + 2].toInt() == 1 }
         val trozos = cortes.mapIndexed { k, d -> datos.copyOfRange(d + 3, if (k + 1 < cortes.size) cortes[k + 1] - (if (datos[cortes[k + 1] - 1].toInt() == 0) 1 else 0) else datos.size) }
         println("trozos: " + trozos.joinToString(" ") { "${it[0].toInt() and 31}(${it.size})" }.take(200))
-        for ((nombre, cambiar, qualcomm) in listOf(Triple("tal cual", false, false), Triple("con la receta cambiada", true, false), Triple("cambiada, y las llaves de Qualcomm", true, true))) try {
+        for (modo in listOf("tal cual", "solo la receta", "solo las llaves", "como la app", "receta y repetir la imagen")) try {
             val dec = if (a.size > 1) MediaCodec.createByCodecName(a[1]) else MediaCodec.createDecoderByType("video/avc")
-            val f = MediaFormat.createVideoFormat("video/avc", 960, 540)
-            if (dec.name.startsWith("c2.")) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1) // Los viejos fallan si no lo conocen.
-            if (qualcomm) { f.setInteger("vendor.qti-ext-dec-low-latency.enable", 1); f.setInteger("vendor.qti-ext-dec-picture-order.enable", 1) }
-            dec.configure(f, null, null, 0)
+            val receta = modo != "tal cual" && modo != "solo las llaves"
+            val llaves = modo == "como la app" || modo == "solo las llaves"
+            // Sin las llaves de Qualcomm se le esconde el nombre: queda solo el pedido común.
+            dec.configure(RecetaVideo.formato(960, 540, if (llaves) dec.name else dec.name.take(3)), null, null, 0)
             dec.start()
             val info = MediaCodec.BufferInfo()
             var salieron = 0
@@ -42,19 +42,27 @@ object ProbarVideo {
                 } while (System.currentTimeMillis() < fin)
             }
             var imagenes = 0
-            for (t in trozos) {
+            fun meter(t: ByteArray, antes: ByteArray = byteArrayOf()) {
                 val tipo = t[0].toInt() and 31
                 val i = dec.dequeueInputBuffer(1_000_000)
                 val b = dec.getInputBuffer(i)!!
-                b.clear(); b.put(byteArrayOf(0, 0, 0, 1)); b.put(if (tipo == 7 && cambiar) RecetaVideo.sinEspera(t) else t)
+                b.clear(); b.put(antes); b.put(byteArrayOf(0, 0, 0, 1)); b.put(if (tipo == 7 && receta) RecetaVideo.sinEspera(t) else t)
                 if (tipo == 5 || tipo == 1) { if (imagenes++ == 0) entro = System.currentTimeMillis() }
                 dec.queueInputBuffer(i, 0, b.position(), System.nanoTime() / 1000, if (tipo == 7 || tipo == 8) MediaCodec.BUFFER_FLAG_CODEC_CONFIG else 0)
-                if (imagenes == 1) { sacar(1500); println("$nombre (${dec.name}): con una sola imagen salieron $salieron, la primera a los $primera ms") } else if (imagenes > 1) sacar(20)
             }
-            sacar(500)
-            println("$nombre: entraron $imagenes, salieron $salieron")
+            for (t in trozos) {
+                meter(t)
+                if (imagenes == 1) {
+                    sacar(400)
+                    if (modo.endsWith("repetir la imagen")) for (vez in 1..4) if (salieron == 0) { meter(t, VideoTv.OTRA_IMAGEN); sacar(150) }
+                    sacar(600)
+                    println("$modo (${dec.name}): con una sola imagen salieron $salieron, la primera a los $primera ms")
+                } else if (imagenes > 1) sacar(20)
+            }
+            sacar(400)
+            println("$modo: entraron $imagenes, salieron $salieron")
             dec.stop(); dec.release()
-        } catch (e: Exception) { println("$nombre: $e") }
+        } catch (e: Exception) { println("$modo: $e") }
         exitProcess(0)
     }
 }

@@ -1,5 +1,8 @@
 package com.shikitari.instalador.ui
 
+import android.media.MediaFormat
+import android.os.Build
+
 /**
  * La «receta» del video (SPS): lo primero que manda la tele, con el tamaño y cómo vienen las imágenes.
  *
@@ -9,6 +12,22 @@ package com.shikitari.instalador.ui
  * (bitstream_restriction: cero imágenes para reordenar), sin tocar nada de lo demás.
  */
 object RecetaVideo {
+
+    /**
+     * El video tal como se le pide a [decodificador] (su nombre): que muestre cada imagen apenas la tiene. Los de Qualcomm
+     * (el del Galaxy) lo entienden con sus propias palabras, y sin eso se guardan siempre una: con la tele quieta, la única.
+     */
+    fun formato(ancho: Int, alto: Int, decodificador: String, apurado: Boolean = true): MediaFormat {
+        val f = MediaFormat.createVideoFormat("video/avc", ancho, alto)
+        if (!apurado) return f
+        // Los decodificadores viejos fallan si no conocen este pedido.
+        if (Build.VERSION.SDK_INT >= 30 && decodificador.startsWith("c2.")) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+        if (Build.VERSION.SDK_INT >= 26 && (decodificador.startsWith("c2.qti.") || decodificador.startsWith("OMX.qcom."))) {
+            f.setInteger("vendor.qti-ext-dec-low-latency.enable", 1)
+            f.setInteger("vendor.qti-ext-dec-picture-order.enable", 1)
+        }
+        return f
+    }
 
     /** [sps] sin el 00 00 01 de adelante. Si ya lo dice, o trae algo que no se entiende, vuelve tal cual. */
     fun sinEspera(sps: ByteArray): ByteArray = try { agregar(sps) ?: sps } catch (e: RuntimeException) { sps }
