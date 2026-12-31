@@ -11,14 +11,13 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 |---|---|
 | `app/src/pachi/` | **Ziota** (`com.pachi.tv`): pantallas nuevas (2.0), íconos `i_*.xml`, letras |
 | `app/src/trabajo/` | **Solari** (`com.pachi.tv.trabajo`): pantallas de siempre, logos, `Vitrina.kt`. No tocar al cambiar Ziota |
-| `app/src/main/` | Lo que comparten: manifiesto, `Pcs.kt`, `Botones.kt`, `InicioService.kt`, `ReceptorActualizacion.kt`, fondos y logos de apps |
+| `app/src/main/` | Lo que comparten: manifiesto, `Pcs.kt`, `Botones.kt`, `ReceptorActualizacion.kt`, fondos y logos de apps |
 
 ### Compartido (`app/src/main/java/com/pachi/tv/`)
 | Archivo | Qué hace |
 |---|---|
 | `Pcs.kt` | Prender PCs (Wake on LAN). **No tocar la lógica** |
 | `Botones.kt` | Botones del control que abren apps |
-| `InicioService.kt` | Botón Inicio del control abre Ziota |
 | `ReceptorActualizacion.kt` | Rearma el botón Inicio después de actualizar |
 
 ### Ziota (`app/src/pachi/java/com/pachi/tv/`)
@@ -41,11 +40,12 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Clima.kt`, `Recomendacion.kt`, `Catalogo.kt` | Pronóstico (ipwho.is + Open-Meteo), serie del día (TVmaze) y la lista de donde sale |
 | `Protector.kt`, `Dormir.kt`, `Arranque.kt`, `Despegue.kt` | Protector, temporizador, presentación al prender y salto al abrir una app |
 | `Apps.kt`, `Sistema.kt`, `Guardado.kt` | Lista de apps y su orden, datos de la tele, lo que se guarda |
+| `InicioService.kt` | Botón Inicio del control: trae a Ziota antes de que se vea la pantalla de Google o Amazon. También los botones remapeados |
 | `Puente.kt`, `Mando.kt` | Para el celular: nombres y dibujos de las apps, y las teclas por el camino rápido |
 
 ### Solari (`app/src/trabajo/java/com/pachi/tv/`)
 `MainActivity.kt` (~2600 líneas, secciones con `grep -n "// ----------"`), `Tema.kt`, `AjustesPantalla.kt`, `CentroDeControl.kt`,
-`AppsAbiertas.kt`, `IslaMusica.kt`, `MusicaEnPantalla.kt`, `Recomendacion.kt`, `Clima.kt`, `FondoConsola.kt`, `Protector.kt` y
+`AppsAbiertas.kt`, `IslaMusica.kt`, `MusicaEnPantalla.kt`, `Recomendacion.kt`, `Clima.kt`, `FondoConsola.kt`, `Protector.kt`, `InicioService.kt` y
 `Vitrina.kt` (propiedades de solaribienesraices.com con QR).
 
 Otros: textos `app/src/main/res/values/strings.xml`, fondos y logos de apps `app/src/main/res/drawable-nodpi/`,

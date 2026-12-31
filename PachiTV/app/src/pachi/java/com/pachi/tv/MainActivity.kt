@@ -86,6 +86,7 @@ class MainActivity : Activity() {
         presentar()
         if (Apps.lista.isNotEmpty()) arrancar()
         recibir(intent)
+        if (intent.getBooleanExtra(EXTRA_DESDE_HOME, false)) traidaPorInicio = SystemClock.uptimeMillis()
     }
 
     private var arrancado = false
@@ -126,8 +127,10 @@ class MainActivity : Activity() {
         escena.preparar()
         if (arrancado && presentacion == null) {
             if (inicio.vacio && Apps.lista.isNotEmpty()) arrancar() else if (!inicio.vacio) inicio.armar()
-            if (capas.isEmpty()) inicio.marcar(saltar = true)
+            if (capas.isEmpty()) inicio.marcar(saltar = tapada)
         }
+        tapada = false
+        alInicio = ::inicioApretado
         when (val c = capas.lastOrNull()) { is Centro -> c.refrescar(); is Ajustes -> c.refrescar(); else -> {} }
         alVolver?.let { alVolver = null; cerrarCapas(yaMismo = true); it() }
         sistema.asegurarServicioInicio()
@@ -150,8 +153,13 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    /** Otra app la tapa: lo que se acomoda mientras tanto se acomoda de golpe. */
+    private var tapada = true
+
     override fun onStop() {
         super.onStop()
+        tapada = true
+        alInicio = null
         despegue.soltar()
         // Se fue a otra app: al volver, el Inicio. Si fue a un ajuste de la tele, vuelve adonde estaba.
         if (seAbrioUnaApp || capas.lastOrNull() is MusicaPantalla) cerrarCapas(yaMismo = true)
@@ -159,6 +167,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        alInicio = null
         try { unregisterReceiver(appsCambiaron) } catch (e: Exception) {}
         super.onDestroy()
     }
@@ -221,7 +230,16 @@ class MainActivity : Activity() {
         }
     }
 
-    private var ultimoInicio = 0L
+    /** Hasta cuándo el mismo Inicio ya está atendido: el sistema lo avisa más de una vez. */
+    private var inicioAtendido = 0L
+
+    /** Se apretó Inicio con Ziota a la vista: responde en el acto, sin esperar a que el sistema abra su pantalla y vuelva. */
+    private fun inicioApretado() {
+        inicioAtendido = SystemClock.uptimeMillis() + 1500
+        alVolver = null
+        cerrarCapas()
+        inicio.volverArriba()
+    }
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
@@ -230,11 +248,12 @@ class MainActivity : Activity() {
         if (!i.getBooleanExtra(EXTRA_DESDE_HOME, false) && !i.hasCategory(Intent.CATEGORY_HOME)) return
         // El Fire Stick avisa dos veces por cada Inicio, con unos 50 ms de diferencia: eso es una sola apretada.
         val ahora = SystemClock.uptimeMillis()
-        if (ahora - ultimoInicio < 400) return
-        ultimoInicio = ahora
+        traidaPorInicio = ahora
+        if (ahora < inicioAtendido) return
+        inicioAtendido = ahora + 400
         alVolver = null
-        cerrarCapas(yaMismo = !adelante)
-        inicio.volverArriba(yaMismo = !adelante)
+        cerrarCapas(yaMismo = tapada)
+        inicio.volverArriba(yaMismo = tapada)
     }
 
     @Deprecated("Deprecated in Java")
@@ -591,5 +610,9 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A)
         /** Si Ziota está en pantalla ahora (lo mira el servicio de Inicio). */
         @Volatile var adelante = false
+        /** Cuándo la trajo por última vez el botón Inicio. */
+        @Volatile var traidaPorInicio = 0L
+        /** Qué hacer si se aprieta Inicio con Ziota a la vista (null si no se ve). Lo llama el servicio de Inicio. */
+        var alInicio: (() -> Unit)? = null
     }
 }
