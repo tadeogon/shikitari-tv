@@ -1,5 +1,6 @@
 package com.shikitari.instalador.ui
 
+import io.github.muntashirakon.adb.Canales
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.os.Build
@@ -83,7 +84,7 @@ class VideoTv(
 
             // Un hilo solo lee de la conexión y deja los trozos en una cola; así acá se puede
             // esperar «un ratito» sin quedar trabado en la lectura.
-            val entrada = c.openInputStream()
+            val entrada = Canales.entrada(c)
             val cola = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
             val lector = Thread({
                 val trozo = ByteArray(64 * 1024)

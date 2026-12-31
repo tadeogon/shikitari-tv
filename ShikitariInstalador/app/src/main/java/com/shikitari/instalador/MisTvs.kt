@@ -44,7 +44,7 @@ object MisTvs {
         val tv = if (i >= 0) {
             lista[i].copy(puerto = puerto, modelo = modelo.ifBlank { lista[i].modelo })
         } else {
-            val base = modelo.ifBlank { "TV" }
+            val base = com.shikitari.instalador.ui.modeloDeTele(modelo).ifBlank { "Tele" }
             val repetidos = lista.count { it.nombre.startsWith(base) }
             TvGuardada(if (repetidos == 0) base else "$base ${repetidos + 1}", ip, puerto, modelo)
         }

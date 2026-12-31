@@ -12,7 +12,7 @@ data class EntradaUi(val nombre: String, val paquete: String, val motivo: String
 data class GrupoUi(val titulo: String, val entradas: List<EntradaUi>, val recomendado: Boolean)
 
 data class PlanUi(
-    val modelo: String,              // "AFTKRT · Fire OS 8"
+    val modelo: String,              // "Fire TV Stick 4K Max, Fire OS 8"
     val totalApps: Int?,             // cuántas apps tiene la TV, si se sabe
     val grupos: List<GrupoUi>,       // lo que se puede apagar
     val seQuedan: List<EntradaUi>,   // con motivo

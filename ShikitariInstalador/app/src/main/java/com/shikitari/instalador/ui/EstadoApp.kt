@@ -14,7 +14,9 @@ import com.shikitari.instalador.BuscadorTvs
 import com.shikitari.instalador.ConexionTv
 import com.shikitari.instalador.ControlActivity
 import com.shikitari.instalador.MisTvs
+import com.shikitari.instalador.R
 import com.shikitari.instalador.TvGuardada
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 
@@ -43,6 +45,17 @@ class EstadoApp(contextoActividad: Context) {
     /** TVs que aparecieron en la búsqueda y todavía no están guardadas (IP → puerto). */
     var nuevas by mutableStateOf<Map<String, Int>>(emptyMap())
         private set
+
+    /** A qué tele se está conectando ahora (para mostrarlo en la imagen, no solo en el cartel). */
+    var conectandoCon by mutableStateOf<TvGuardada?>(null)
+        private set
+    /** La última que no contestó, para ofrecer probar de nuevo. */
+    var noContesto by mutableStateOf<TvGuardada?>(null)
+        private set
+    var buscando by mutableStateOf(false)
+        private set
+    /** Alguna pantalla pidió ir a «Agregar una tele» (la raíz la abre). */
+    var pedirAgregar by mutableStateOf(false)
 
     fun enUi(f: () -> Unit) {
         principal.post(f)
@@ -161,7 +174,7 @@ class EstadoApp(contextoActividad: Context) {
     /** Si no hay TV conectada, avisa y devuelve false. */
     fun hayTv(): Boolean {
         if (conectada != null) return true
-        cartel.avisar(false, "Primero conectá una TV: tocala en Mis TVs.")
+        cartel.avisar(false, "Primero conectá una tele: tocá su nombre arriba.")
         return false
     }
 
@@ -176,7 +189,7 @@ class EstadoApp(contextoActividad: Context) {
             val resultado = try {
                 // Antes de mandar algo, confirmo que la TV contesta (si no, reconecto sola).
                 if (requiereTv && !tvLista()) {
-                    "Se perdió la conexión con la TV y no se pudo reconectar sola. Tocá «Volver a conectar» arriba."
+                    "Se perdió la conexión con la tele y no pude reconectar. Fijate que esté prendida y en el mismo Wi-Fi."
                 } else {
                     accion()
                 }
@@ -184,10 +197,15 @@ class EstadoApp(contextoActividad: Context) {
                 explicarError(e)
             }
             Bitacora.anotar(contexto, "▸ $titulo\n$resultado")
-            val fallo = Regex("No se pudo|Error|Primero|No encontré|No apareció|rechazó|No hubo|Se perdió").containsMatchIn(resultado)
-            // En el cartel va un resumen; el detalle completo queda en el Historial.
-            val resumen = resultado.lines().filter { it.isNotBlank() }.let { l ->
-                if (l.size <= 3) l.joinToString("\n") else l.take(2).joinToString("\n") + "\n(ver detalle en Historial)"
+            // En el cartel va un resumen (si algo falló, eso); el detalle completo queda en el Historial.
+            val mal = Regex("No se pudo|Error|Primero|No encontré|No apareció|rechazó|No hubo|Se perdió")
+            val fallo = mal.containsMatchIn(resultado)
+            val lineas = resultado.lines().filter { it.isNotBlank() }
+            val resumen = when {
+                lineas.size <= 1 -> resultado
+                fallo -> lineas.filter { mal.containsMatchIn(it) }.take(2).joinToString("\n") + "\nEl detalle está en Historial."
+                lineas.size <= 3 -> lineas.joinToString("\n")
+                else -> "Listo. El detalle está en Historial."
             }
             enUi {
                 cartel.avisar(!fallo, resumen.ifBlank { "Listo" })
@@ -200,12 +218,12 @@ class EstadoApp(contextoActividad: Context) {
     fun explicarError(e: Exception): String {
         val m = e.message.orEmpty()
         return when {
-            m.contains("pairing is required", true) -> "La TV todavía no conoce este celular: agregala con el código (Agregar TV)."
+            m.contains("pairing is required", true) -> "La tele todavía no conoce este celular: agregala con el código."
             m.contains("connect() must be called", true) || m.contains("Se perdió la conexión", true) ->
-                "Se perdió la conexión con la TV. Tocala de nuevo en Mis TVs."
-            m.contains("Primero tocá Conectar", true) -> "Primero conectá una TV: tocala en Mis TVs."
-            m.contains("refused", true) || m.contains("ECONNREFUSED", true) -> "La TV rechazó la conexión. Tocala de nuevo en Mis TVs (busca el puerto nuevo)."
-            m.contains("timed out", true) || m.contains("timeout", true) -> "No hubo respuesta: revisá que el celular esté en el mismo Wi-Fi que la TV."
+                "Se perdió la conexión con la tele."
+            m.contains("Primero tocá Conectar", true) -> "Primero conectá una tele: tocá su nombre arriba."
+            m.contains("refused", true) || m.contains("ECONNREFUSED", true) -> "La tele rechazó la conexión. Probá conectarla de nuevo."
+            m.contains("timed out", true) || m.contains("timeout", true) -> "No hubo respuesta: revisá que el celular esté en el mismo Wi-Fi que la tele."
             e is NumberFormatException -> "Completá los números."
             else -> "Error: ${m.ifBlank { e.javaClass.simpleName }}"
         }
@@ -213,29 +231,59 @@ class EstadoApp(contextoActividad: Context) {
 
     // ---------- Mis TVs ----------
 
+    /** Busca teles en el Wi-Fi. Se ve en la misma lista donde van apareciendo; el cartel sale solo si no hay ninguna. */
     fun buscarTvs() {
-        ejecutar("Buscando TVs en el Wi-Fi", requiereTv = false) {
-            // Las nuevas se anuncian solas; Fire TV y las viejas (puerto 5555) hay que buscarlas una por una.
-            // (si una TV aparece de las dos formas, gana el 5555: no pide código)
-            val propias = try {
-                java.net.NetworkInterface.getNetworkInterfaces().toList()
-                    .flatMap { it.inetAddresses.toList() }.mapNotNull { it.hostAddress }.toSet()
-            } catch (e: Exception) { emptySet() }
-            // (el propio celular también se anuncia si tiene la depuración prendida: no es una TV)
-            val halladas = (BuscadorTvs.buscar(contexto) + BuscadorTvs.buscarViejas(contexto)).filterKeys { it !in propias }
-            val guardadas = MisTvs.cargar(contexto).associateBy { it.ip }
-            enUi { nuevas = halladas.filterKeys { it !in guardadas } }
-            if (halladas.isEmpty()) {
-                "No apareció ninguna TV. Revisá que esté prendida, en el mismo Wi-Fi y con la Depuración inalámbrica activada."
-            } else {
-                "Encontré ${halladas.size} TV(s): " + halladas.keys.joinToString { guardadas[it]?.nombre ?: it }
+        if (buscando) return
+        buscando = true
+        trabajo.execute {
+            val halladas = try {
+                // Las nuevas se anuncian solas; Fire TV y las viejas (puerto 5555) hay que buscarlas una por una.
+                // (si una tele aparece de las dos formas, gana el 5555: no pide código)
+                val propias = try {
+                    java.net.NetworkInterface.getNetworkInterfaces().toList()
+                        .flatMap { it.inetAddresses.toList() }.mapNotNull { it.hostAddress }.toSet()
+                } catch (e: Exception) { emptySet() }
+                // (el propio celular también se anuncia si tiene la depuración prendida: no es una tele)
+                (BuscadorTvs.buscar(contexto) + BuscadorTvs.buscarViejas(contexto)).filterKeys { it !in propias }
+            } catch (e: Exception) {
+                emptyMap()
+            }
+            val guardadas = MisTvs.cargar(contexto).map { it.ip }.toSet()
+            enUi {
+                buscando = false
+                nuevas = halladas.filterKeys { it !in guardadas }
+                if (halladas.isEmpty()) cartel.avisar(false, "No apareció ninguna tele. Fijate que esté prendida, en el mismo Wi-Fi y con la depuración activada.")
+                else if (nuevas.isEmpty()) cartel.avisar(true, "No hay teles nuevas: las que encontré ya las tenés.")
             }
         }
     }
 
-    fun conectar(t: TvGuardada) = ejecutar("Conectando con ${t.nombre}", requiereTv = false) { conectarA(t.ip, t.puerto) }
+    /** Al abrir la app se conecta sola con la última tele que usaste. */
+    fun conectarUltima() {
+        if (conectada != null || conectandoCon != null) return
+        val ip = ipGuardada()
+        val t = tvs.find { it.ip == ip } ?: tvs.singleOrNull() ?: return
+        conectar(t, avisar = false)
+    }
 
-    fun conectarNueva(ip: String, puerto: Int) = ejecutar("Conectando con $ip", requiereTv = false) { conectarA(ip, puerto) }
+    fun conectar(t: TvGuardada, avisar: Boolean = true) {
+        conectandoCon = t
+        noContesto = null
+        trabajo.execute {
+            val r = try { conectarA(t.ip, t.puerto) } catch (e: Exception) { explicarError(e) }
+            val ok = r.contains("✓")
+            Bitacora.anotar(contexto, "▸ Conectar con ${t.nombre}\n$r")
+            enUi {
+                if (conectandoCon == t) conectandoCon = null
+                if (!ok) {
+                    noContesto = t
+                    if (avisar) cartel.avisar(false, r)
+                }
+            }
+        }
+    }
+
+    fun conectarNueva(ip: String, puerto: Int) = conectar(TvGuardada("la tele nueva", ip, puerto, ""))
 
     /**
      * Conecta con la TV. Si con el puerto guardado no anda (cambia cada vez que la TV se reinicia),
@@ -250,7 +298,7 @@ class EstadoApp(contextoActividad: Context) {
         synchronized(candado) { conectarEnFila(hostGuardado, puertoGuardado) }
 
     private fun conectarEnFila(hostGuardado: String, puertoGuardado: Int): String {
-        if (hostGuardado.isBlank()) return "Escribí la IP de la TV."
+        if (hostGuardado.isBlank()) return "Escribí la IP de la tele."
         var host = hostGuardado
         var puerto = puertoGuardado
         var ok = puerto > 0 && intentar(host, puerto)
@@ -279,7 +327,7 @@ class EstadoApp(contextoActividad: Context) {
                 val modelo = try { tv.ejecutar("getprop ro.product.model", segundos = 8).trim() } catch (e: Exception) { "" }
                 if (esta == null || esta.modelo.isBlank() || modelo == esta.modelo) {
                     MisTvs.mudar(contexto, hostGuardado, ip)
-                    Bitacora.anotar(contexto, "▸ ${esta?.nombre ?: "La TV"} cambió de IP: $hostGuardado → $ip")
+                    Bitacora.anotar(contexto, "▸ ${esta?.nombre ?: "La tele"} cambió de dirección: $hostGuardado → $ip")
                     host = ip
                     puerto = 5555
                     ok = true
@@ -287,8 +335,8 @@ class EstadoApp(contextoActividad: Context) {
                 }
             }
         }
-        if (!ok) return "No se pudo conectar con $host. Revisá que la TV esté prendida y con la depuración activada. " +
-            "Si en la TV aparece «¿Permitir depuración?», marcá «Siempre» y aceptá; después tocala de nuevo."
+        if (!ok) return "No se pudo conectar. Fijate que la tele esté prendida y con la depuración activada. " +
+            "Si en la tele aparece «¿Permitir depuración?», marcá «Siempre» y aceptá; después probá de nuevo."
         prefs.edit().putString("ip", host).putString("puerto", puerto.toString()).apply()
         // Una sola pregunta y con tope: antes eran cuatro de hasta un minuto cada una.
         val datos = tv.leerSuave("getprop ro.product.model; getprop ro.build.version.release; df -h /data | tail -n 1", 8)
@@ -296,7 +344,7 @@ class EstadoApp(contextoActividad: Context) {
         val modelo = datos.getOrElse(0) { "" }
         val guardada = MisTvs.recordar(contexto, host, puerto, modelo)
         val info = if (datos.size < 3) "" else
-            "$modelo (Android ${datos[1]}). Espacio libre: ${datos[2].split(Regex("\\s+")).getOrElse(3) { "?" }}"
+            "Conectada, ${EstadoArchivos.enCriollo(datos[2].split(Regex("\\s+")).getOrElse(3) { "?" })} libres"
         enUi {
             conectada = guardada
             enlace = Enlace.BIEN
@@ -313,10 +361,10 @@ class EstadoApp(contextoActividad: Context) {
     /** Mantener apretada una TV: cambiarle el nombre o sacarla de la lista. */
     fun opcionesTv(t: TvGuardada) {
         dialogos.hoja = HojaPedida(
-            t.nombre, "${t.modelo.ifBlank { "TV" }} · ${t.ip}",
+            t.nombre, listOf(modeloDeTele(t.modelo), t.ip).filter { it.isNotBlank() }.joinToString(", "),
             listOf(
-                Opcion("Cambiar el nombre", Iconos.lapiz) {
-                    dialogos.texto = TextoPedido("Nombre de la TV", t.nombre, "Ej. Living, Oficina") { nombre ->
+                Opcion("Cambiar el nombre", R.drawable.i_lapiz) {
+                    dialogos.texto = TextoPedido("Nombre de la tele", t.nombre, "Por ejemplo, Living") { nombre ->
                         if (nombre.isNotBlank()) {
                             MisTvs.renombrar(contexto, t.ip, nombre)
                             if (conectada?.ip == t.ip) conectada = conectada?.copy(nombre = nombre)
@@ -324,7 +372,7 @@ class EstadoApp(contextoActividad: Context) {
                         }
                     }
                 },
-                Opcion("Sacar de Mis TVs", Iconos.basura, peligro = true) {
+                Opcion("Sacar de la lista", R.drawable.i_basura, peligro = true) {
                     MisTvs.borrar(contexto, t.ip)
                     tvs = MisTvs.cargar(contexto)
                 },
@@ -341,17 +389,56 @@ class EstadoApp(contextoActividad: Context) {
         ejecutar("Vinculando con $host", requiereTv = false, alTerminar = { if (it.contains("✓")) alListo() }) {
             // La TV anuncia el puerto de vinculación mientras muestra el código.
             val puertoV = BuscadorTvs.buscar(contexto, BuscadorTvs.VINCULACION)[host]
-                ?: return@ejecutar "No encontré la pantalla del código en $host. Revisá la IP y que el código siga en la TV."
+                ?: return@ejecutar "No encontré la pantalla del código en $host. Fijate que el código siga en la tele."
             if (!tv.pair(host, puertoV, codigo.trim())) return@ejecutar "No se pudo vincular. Revisá el código."
             val r = conectarA(host, 0)
             if (r.contains("✓")) "Vinculada ✓ $r" else r
         }
     }
 
+    /** Si alguna tele está mostrando el código para vincular, devuelve su IP. Tarda unos segundos: llamar desde atrás. */
+    fun teleConCodigo(): String? = try {
+        BuscadorTvs.buscar(contexto, BuscadorTvs.VINCULACION, 3).keys.firstOrNull()
+    } catch (e: Exception) {
+        null
+    }
+
     /** TVs viejas con "Depuración por red": IP y puerto (0 = 5555 o lo busco solo). */
     fun conectarManual(ip: String, puerto: Int, alListo: () -> Unit) {
         ejecutar("Conectando con ${ip.trim()}", requiereTv = false, alTerminar = { if (it.contains("✓")) alListo() }) {
             conectarA(ip.trim(), puerto)
+        }
+    }
+
+    // ---------- Pantallas de inicio: versión y puesta a punto ----------
+
+    /**
+     * Deja una pantalla de inicio recién instalada ya traducida para el procesador de la tele. Si no, la tele lo hace sola
+     * alguna noche, y hasta entonces se mueve a los tirones. No cambia nada más.
+     */
+    fun afinar(paquete: String): String {
+        val r = tv.leerSuave("cmd package compile -m speed -f $paquete", 90).orEmpty()
+        return if ("Success" in r) "Puesta a punto para esta tele ✓" else ""
+    }
+
+    /** Qué versión de una pantalla de inicio tiene la tele y cuál trae esta app. Tarda un poco: llamar desde atrás. */
+    fun notaDeVersion(paquete: String, archivo: String): String? {
+        if (conectada == null) return null
+        val dicho = tv.leerSuave("dumpsys package $paquete | grep -m1 versionName", 8) ?: return null
+        val enTele = dicho.substringAfter("versionName=", "").trim().ifBlank { null } ?: return "Esta tele todavía no la tiene."
+        val copia = File(contexto.cacheDir, "version-$archivo")
+        val aca = try {
+            contexto.assets.open(archivo).use { e -> copia.outputStream().use { e.copyTo(it) } }
+            contexto.packageManager.getPackageArchiveInfo(copia.path, 0)?.versionName
+        } catch (e: Exception) {
+            null
+        } finally {
+            copia.delete()
+        }
+        return when (aca) {
+            null -> "La tele tiene la $enTele."
+            enTele -> "La tele ya tiene la última, la $aca."
+            else -> "La tele tiene la $enTele. Acá está la $aca."
         }
     }
 
@@ -363,9 +450,9 @@ class EstadoApp(contextoActividad: Context) {
         "KEYCODE_APP_2" to "Botón Netflix",
         "KEYCODE_APP_3" to "Botón Disney+",
         "KEYCODE_APP_4" to "Botón Peacock",
-        "KEYCODE_LIVE_TV" to "Botón TV (guía)",
-        "KEYCODE_CHANNEL_UP" to "Canal +",
-        "KEYCODE_CHANNEL_DOWN" to "Canal −",
+        "KEYCODE_LIVE_TV" to "Guía de TV",
+        "KEYCODE_CHANNEL_UP" to "Canal más",
+        "KEYCODE_CHANNEL_DOWN" to "Canal menos",
     )
 
     private fun claveBotones() = "botones_${conectada?.ip}"
@@ -394,12 +481,12 @@ class EstadoApp(contextoActividad: Context) {
     }
 
     fun guardarBotones(mapa: Map<String, String>) {
-        ejecutar("Guardar en la TV") {
+        ejecutar("Guardar los botones") {
             val texto = mapa.entries.joinToString(";") { "${it.key}=${it.value}" }
             prefs.edit().putString(claveBotones(), texto).apply()
             val instalados = tv.ejecutar("pm list packages").lines().map { it.trim().removePrefix("package:") }.toSet()
             val launchers = listOf(AccionesTv.PACHI, AccionesTv.SOLARI).filter { it.paquete in instalados }
-            if (launchers.isEmpty()) return@ejecutar "Primero instalá Ziota o Solari en esta TV."
+            if (launchers.isEmpty()) return@ejecutar "Primero instalá Ziota o Solari en esta tele."
             val res = StringBuilder()
             // En Fire TV, Amazon se queda con esos botones: Ziota los reconoce leyendo el registro del sistema.
             val esFire = tv.ejecutar("getprop ro.product.manufacturer").trim().equals("Amazon", ignoreCase = true)
@@ -411,35 +498,9 @@ class EstadoApp(contextoActividad: Context) {
                 if (!activo) res.append("Ojo: el botón Inicio de ${m.nombre} no está activado; activalo en su pantalla para que los botones funcionen.\n")
             }
             res.append(if (mapa.isEmpty()) "Todos los botones quedaron como vienen." else mapa.entries.joinToString("\n") { (t, p) ->
-                "${botonesControl.first { it.first == t }.second} → ${nombreDeApp(p)}"
+                "${botonesControl.first { it.first == t }.second}: ${nombreDeApp(p)}"
             })
             res.toString().trim()
-        }
-    }
-
-    /** Lista las apps de la TV para elegir una. [listo] recibe null si eligió "como viene de fábrica". */
-    fun elegirAppPara(boton: String, listo: (String?) -> Unit) {
-        if (!hayTv()) return
-        cartel.trabajando("Buscando las apps de la TV")
-        trabajo.execute {
-            val apps = try {
-                val todas = tv.ejecutar("pm list packages").lines().map { it.trim().removePrefix("package:") }.filter { it.isNotBlank() }.toSet()
-                val terceros = tv.ejecutar("pm list packages -3").lines().map { it.trim().removePrefix("package:") }.filter { it.isNotBlank() }
-                (terceros + ControlActivity.NOMBRES.keys.filter { it in todas })
-                    .distinct().filter { it !in ControlActivity.OCULTAR }
-                    .map { it to nombreDeApp(it) }.sortedBy { it.second.lowercase() }
-            } catch (e: Exception) {
-                enUi { cartel.avisar(false, explicarError(e)) }
-                return@execute
-            }
-            enUi {
-                cartel.cerrar()
-                dialogos.hoja = HojaPedida(
-                    "$boton abre…", null,
-                    listOf(Opcion("Como viene de fábrica", Iconos.volver) { listo(null) }) +
-                        apps.map { (p, n) -> Opcion(n) { listo(p) } },
-                )
-            }
         }
     }
 
@@ -453,6 +514,11 @@ class EstadoApp(contextoActividad: Context) {
     private var ayuda: AyudaClaude? = null
 
     fun claveGuardada(): String = prefs.getString("clave", "") ?: ""
+
+    fun guardarClave(clave: String) {
+        prefs.edit().putString("clave", clave.trim()).apply()
+        ayuda = null
+    }
 
     fun preguntarAClaude(texto: String, clave: String) {
         if (!hayTv()) return
@@ -469,7 +535,7 @@ class EstadoApp(contextoActividad: Context) {
                 val asistente = ayuda ?: AyudaClaude(clave, tv, { r -> enUi { chat += Mensaje(true, r) } }, ::confirmarComando).also { ayuda = it }
                 asistente.preguntar(texto)
             } catch (e: Exception) {
-                enUi { chat += Mensaje(true, "Error: ${e.message}") }
+                enUi { chat += Mensaje(true, "No pude contestar. ${e.message}") }
             } finally {
                 enUi { pensando = false }
             }
@@ -482,7 +548,7 @@ class EstadoApp(contextoActividad: Context) {
         var aprobado = false
         enUi {
             dialogos.confirmacion = ConfirmacionPedida(
-                "Claude quiere ejecutar", "$comando\n\nPor qué: $motivo", "Ejecutar", no = "No",
+                "Claude quiere cambiar algo", "$motivo\n\nComando: $comando", "Dejar", no = "No",
             ) { si ->
                 aprobado = si
                 respuesta.countDown()

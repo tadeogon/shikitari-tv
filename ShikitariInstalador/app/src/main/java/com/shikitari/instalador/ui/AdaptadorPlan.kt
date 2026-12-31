@@ -34,7 +34,7 @@ class AdaptadorPlan(private val app: EstadoApp) : ProveedorPlan {
     private fun protegido(p: String) = AccionesTv.PROTEGIDOS.any { p == it || p.startsWith("$it.") }
 
     override suspend fun analizar(): Resultado<PlanUi> = withContext(Dispatchers.IO) {
-        if (app.conectada == null) return@withContext Resultado.Error("Primero conectá una TV en la pestaña TV.")
+        if (app.conectada == null) return@withContext Resultado.Error("Primero conectá una tele.")
         try {
             id = tv.ejecutar("getprop ro.serialno").trim().ifBlank { "desconocida" }
             fire = tv.ejecutar("getprop ro.product.manufacturer").trim().equals("Amazon", ignoreCase = true)
@@ -74,7 +74,7 @@ class AdaptadorPlan(private val app: EstadoApp) : ProveedorPlan {
                 .map { EntradaUi(nombreDe(it), it, grupoDe[it] ?: if (it == PAQUETE_VOZ_ALEXA) "Voz" else "Otras") }
 
             val plan = PlanUi(
-                modelo = "$modelo · $sistema",
+                modelo = "${modeloDeTele(modelo)}, $sistema",
                 totalApps = todas.size,
                 grupos = grupos,
                 seQuedan = seQuedan,
@@ -107,7 +107,7 @@ class AdaptadorPlan(private val app: EstadoApp) : ProveedorPlan {
             var hechos = 0
             var ok = 0
 
-            alPaso(0, total, "Revisando la TV…")
+            alPaso(0, total, "Revisando la tele")
             for (p in lista) {
                 coroutineContext.ensureActive() // «Parar» corta acá, entre una app y la otra
                 val (grupo, nombre) = permitidos.getValue(p)
@@ -159,21 +159,21 @@ class AdaptadorPlan(private val app: EstadoApp) : ProveedorPlan {
                     tv.ejecutar("settings put global $clave ${if (fire && clave == "animator_duration_scale") "1.0" else "0.5"}")
                 }
                 hechos++
-                alPaso(hechos, total, "Animaciones a 0,5")
+                alPaso(hechos, total, "Apurando las animaciones")
                 avisos += "Animaciones más rápidas"
             }
             tv.ejecutar("pm trim-caches 999G", segundos = 120)
             hechos++
-            alPaso(hechos, total, "Liberando caché")
+            alPaso(hechos, total, "Borrando lo temporal")
 
             // Verificación: el inicio tiene que seguir prendido.
             val prendidas = paquetes("pm list packages -e")
             val inicio = if (fire) listOf("com.amazon.tv.launcher", "com.amazon.imp") else emptyList()
             if (inicio.all { it in prendidas }) {
                 avisos.add(0, "Guardado para deshacer cuando quieras")
-                if (fire) avisos += "Inicio de Amazon verificado: sigue prendido"
+                if (fire) avisos += "El inicio de Amazon sigue prendido"
             } else {
-                avisos += "Ojo: el inicio de Amazon quedó apagado. Usá «Si algo sale mal»."
+                avisos += "Ojo: el inicio de Amazon quedó apagado. En Optimizar, tocá «El inicio de Amazon quedó en negro»."
             }
 
             Bitacora.anotar(app.contexto, "▸ Optimizar (elegido a mano)\n$log")
@@ -233,7 +233,7 @@ class AdaptadorPlan(private val app: EstadoApp) : ProveedorPlan {
                 "com.amazon.shoptv.firetv.client", "com.amazon.hedwig", "com.amazon.systemnotices", "com.amazon.uxnotification",
                 "com.amazon.tv.releasenotes", "com.amazon.tv.earlyaccess", "com.amazon.gamehub",
             )),
-            Grupo("Casting", true, listOf(
+            Grupo("Mostrar el celular en la tele", true, listOf(
                 "com.amazon.awvflingreceiver", "com.amazon.cast.sink", "com.amazon.whisperplay.service.install",
                 "com.amazon.whisperjoin.middleware.v2.np",
             )),
@@ -266,7 +266,7 @@ class AdaptadorPlan(private val app: EstadoApp) : ProveedorPlan {
                 "com.google.android.tv.remotecontrol.logging", "com.google.android.apps.education.cast2class",
                 "com.google.android.apps.tv.netoscope",
             )),
-            Grupo("Servicios que una TV no usa", true, listOf(
+            Grupo("Servicios que una tele no usa", true, listOf(
                 "com.android.printspooler", "com.android.dreams.basic", "com.google.android.syncadapters.calendar",
                 "com.android.bluetoothmidiservice", "com.android.cameraextensions", "com.google.android.hotspot2.osulogin",
             )),
@@ -274,19 +274,19 @@ class AdaptadorPlan(private val app: EstadoApp) : ProveedorPlan {
         )
 
         val QUEDAN_FIRE = listOf(
-            Triple(PAQUETE_VOZ_ALEXA, "Alexa", "La voz del control (se puede apagar en Personalizar)"),
-            Triple("com.amazon.tv.launcher", "Inicio de Amazon", "Sin esto la TV no tiene pantalla de inicio"),
+            Triple(PAQUETE_VOZ_ALEXA, "Alexa", "La voz del control. Si no la usás, se puede apagar"),
+            Triple("com.amazon.tv.launcher", "Inicio de Amazon", "Sin esto la tele no tiene pantalla de inicio"),
             Triple("com.amazon.imp", "Dibujo del inicio", "Sin esto el inicio de Amazon queda en negro"),
             Triple("com.amazon.avod", "Prime Video", "La usás para ver"),
             Triple("com.amazon.venezia", "Appstore", "Para instalar y actualizar apps"),
-            Triple("com.amazon.dialservice", "Enviar a la TV", "YouTube lo usa para mandar videos desde el celular"),
-            Triple("com.amazon.franktvinput", "Entradas HDMI", "Las TVs con Fire TV lo usan para el HDMI"),
-            Triple("com.amazon.device.software.ota", "Actualizaciones", "Mantiene la TV al día"),
+            Triple("com.amazon.dialservice", "Enviar a la tele", "YouTube lo usa para mandar videos desde el celular"),
+            Triple("com.amazon.franktvinput", "Entradas HDMI", "Las teles con Fire TV adentro lo usan para el HDMI"),
+            Triple("com.amazon.device.software.ota", "Actualizaciones", "Mantiene la tele al día"),
         )
 
         val QUEDAN_GOOGLE = listOf(
-            Triple("com.google.android.apps.tv.launcherx", "Inicio de Google TV", "Sin esto la TV no tiene pantalla de inicio"),
-            Triple("com.google.android.tvlauncher", "Inicio de Android TV", "Sin esto la TV no tiene pantalla de inicio"),
+            Triple("com.google.android.apps.tv.launcherx", "Inicio de Google TV", "Sin esto la tele no tiene pantalla de inicio"),
+            Triple("com.google.android.tvlauncher", "Inicio de Android TV", "Sin esto la tele no tiene pantalla de inicio"),
             Triple("com.google.android.gms", "Servicios de Google", "Lo usan casi todas las apps"),
             Triple("com.android.vending", "Play Store", "Para instalar y actualizar apps"),
             Triple("com.google.android.apps.mediashell", "Chromecast incorporado", "Para mandar videos desde el celular"),
@@ -295,41 +295,41 @@ class AdaptadorPlan(private val app: EstadoApp) : ProveedorPlan {
 
         /** Nombres entendibles para los paquetes más raros; el resto se arma a partir del paquete. */
         val NOMBRES = mapOf(
-            "com.amazon.client.metrics.api" to "Métricas de Amazon",
-            "com.amazon.device.telemetry.emitter" to "Telemetría",
-            "com.amazon.wirelessmetrics.service" to "Métricas del Wi-Fi",
+            "com.amazon.client.metrics.api" to "Medición de uso",
+            "com.amazon.device.telemetry.emitter" to "Envío de datos a Amazon",
+            "com.amazon.wirelessmetrics.service" to "Medición del Wi-Fi",
             "com.amazon.perfcollection" to "Medición de rendimiento",
             "com.amazon.perfc" to "Contador de rendimiento",
             "com.amazon.dp.logger" to "Registro de uso",
             "com.amazon.ceviche" to "Seguimiento de apps",
             "com.amazon.tv.developer.dataservice" to "Datos para desarrolladores",
             "com.amazon.livedeviceservice" to "Estado en vivo del equipo",
-            "com.amazon.privacypassservice" to "Privacy Pass",
+            "com.amazon.privacypassservice" to "Pase de privacidad",
             "com.amazon.wifilocker" to "Copia de claves Wi-Fi",
             "com.amazon.tv.acr" to "Reconocimiento de lo que mirás",
             "com.amazon.ftvspatial" to "Datos de ubicación",
-            "com.amazon.neo.minerva" to "Minerva (datos)",
-            "com.amazon.neo.minerva.logcat" to "Minerva (registros)",
+            "com.amazon.neo.minerva" to "Envío de datos de uso",
+            "com.amazon.neo.minerva.logcat" to "Envío de registros",
             "com.amazon.kso.blackbird" to "Anuncios del inicio",
             "com.amazon.sneakpeek" to "Avances automáticos",
-            "com.amazon.hybridadidservice" to "ID de publicidad",
+            "com.amazon.hybridadidservice" to "Identificador para publicidad",
             "com.amazon.media.recommendations" to "Recomendaciones",
             "com.amazon.providers.contentsupport" to "Contenido sugerido",
             "com.amazon.tv.easyupgrade" to "Ofertas de mejora",
-            "com.amazon.shoptv.client" to "Compras en la TV",
+            "com.amazon.shoptv.client" to "Compras en la tele",
             "com.amazon.shoptv.firetv.client" to "Tienda de Amazon",
-            "com.amazon.hedwig" to "Notificaciones push",
+            "com.amazon.hedwig" to "Avisos de Amazon",
             "com.amazon.systemnotices" to "Avisos del sistema",
-            "com.amazon.uxnotification" to "Avisos emergentes",
+            "com.amazon.uxnotification" to "Carteles emergentes",
             "com.amazon.tv.releasenotes" to "Novedades",
             "com.amazon.tv.earlyaccess" to "Acceso anticipado",
             "com.amazon.gamehub" to "Juegos de Amazon",
             "com.amazon.awvflingreceiver" to "Recibir de apps de Amazon",
             "com.amazon.cast.sink" to "Duplicar pantalla",
-            "com.amazon.whisperplay.service.install" to "Whisperplay",
+            "com.amazon.whisperplay.service.install" to "Enlace con aparatos Amazon",
             "com.amazon.whisperjoin.middleware.v2.np" to "Configuración rápida",
-            "com.amazon.tv.matter" to "Matter",
-            "com.amazon.tv.mattercohost" to "Matter (puente)",
+            "com.amazon.tv.matter" to "Conexión Matter",
+            "com.amazon.tv.mattercohost" to "Puente Matter",
             "com.amazon.smarthomemapviewapp" to "Mapa de la casa",
             "com.amazon.tv.support" to "Ayuda de Amazon",
             "com.amazon.firetv.troubleshooting" to "Solución de problemas",
@@ -345,8 +345,8 @@ class AdaptadorPlan(private val app: EstadoApp) : ProveedorPlan {
             "com.amazon.tv.legalresources" to "Textos legales",
             "com.amazon.storm.lightning.tutorial" to "Tutorial del control",
             "com.amazon.tmm.tutorial" to "Tutorial de inicio",
-            "com.android.cts.ctsshim" to "CTS (pruebas)",
-            "com.android.cts.priv.ctsshim" to "CTS privado (pruebas)",
+            "com.android.cts.ctsshim" to "Pruebas de fábrica",
+            "com.android.cts.priv.ctsshim" to "Pruebas de fábrica internas",
             "com.android.protips" to "Consejos",
             "com.android.dreams.basic" to "Protector básico",
             "com.android.printservice.recommendation" to "Impresoras sugeridas",
@@ -355,22 +355,22 @@ class AdaptadorPlan(private val app: EstadoApp) : ProveedorPlan {
             "com.android.calllogbackup" to "Copia de llamadas",
             "com.android.smspush" to "Mensajes SMS",
             "com.android.mms.service" to "Mensajes MMS",
-            "com.android.hotspot2.osulogin" to "Login de Wi-Fi público",
-            "com.google.android.hotspot2.osulogin" to "Login de Wi-Fi público",
+            "com.android.hotspot2.osulogin" to "Entrar a Wi-Fi públicos",
+            "com.google.android.hotspot2.osulogin" to "Entrar a Wi-Fi públicos",
             "com.android.traceur" to "Rastreo del sistema",
             "com.android.onetimeinitializer" to "Arranque inicial",
             "com.android.carrierconfig" to "Ajustes de operador",
-            "com.android.safetyregulatoryinfo" to "Info regulatoria",
-            "com.android.htmlviewer" to "Visor HTML",
+            "com.android.safetyregulatoryinfo" to "Información legal",
+            "com.android.htmlviewer" to "Visor de páginas",
             "com.google.android.play.games" to "Play Juegos",
             "com.google.android.feedback" to "Enviar comentarios",
             "com.android.tv.feedbackconsent" to "Permiso de comentarios",
             "com.google.android.tv.remotecontrol.logging" to "Registro del control",
-            "com.google.android.apps.education.cast2class" to "Cast para clases",
+            "com.google.android.apps.education.cast2class" to "Transmitir en clases",
             "com.google.android.apps.tv.netoscope" to "Diagnóstico de red",
             "com.google.android.marvin.talkback" to "TalkBack (lector de pantalla)",
             "com.google.android.syncadapters.calendar" to "Sincronizar calendario",
-            "com.android.bluetoothmidiservice" to "MIDI por Bluetooth",
+            "com.android.bluetoothmidiservice" to "Instrumentos por Bluetooth",
             "com.android.cameraextensions" to "Extensiones de cámara",
         )
 

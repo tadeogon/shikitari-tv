@@ -2,6 +2,8 @@ package com.shikitari.instalador
 
 import android.content.Context
 import io.github.muntashirakon.adb.AbsAdbConnectionManager
+import io.github.muntashirakon.adb.AdbStream
+import io.github.muntashirakon.adb.Canales
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
@@ -113,13 +115,19 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
         }
     }
 
+    /** Abre un canal sin las esperas infinitas de la librería (ver [Canales]) y sin trabar a los demás. */
+    override fun openStream(destination: String): AdbStream {
+        val c = adbConnection?.takeIf { it.isConnected } ?: throw IOException("No hay ninguna tele conectada.")
+        return Canales.abrir(c, destination, 15_000)
+    }
+
     private fun correr(comando: String, segundos: Long): String {
         val tarea = Executors.newSingleThreadExecutor()
         try {
             return tarea.submit<String> {
                 val stream = openStream("shell:$comando")
                 try {
-                    leerTodo(stream.openInputStream())
+                    leerTodo(Canales.entrada(stream))
                 } finally {
                     cerrarSinError(stream)
                 }
@@ -141,7 +149,7 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
                 try {
                     val salida = ByteArrayOutputStream()
                     val buffer = ByteArray(64 * 1024)
-                    val entrada = stream.openInputStream()
+                    val entrada = Canales.entrada(stream)
                     try {
                         while (true) {
                             val n = entrada.read(buffer)
@@ -165,37 +173,13 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
      * Abre un canal que queda mandando datos sin parar (por ejemplo, el video de la pantalla).
      * Quien lo abre tiene que cerrarlo.
      */
-    fun abrirCanal(comando: String): io.github.muntashirakon.adb.AdbStream {
+    fun abrirCanal(comando: String): AdbStream {
         asegurarConexion()
-        // Con tope: si la conexión quedó colgada, abrir el canal podía esperar para siempre.
-        val tarea = Executors.newSingleThreadExecutor()
-        try {
-            return tarea.submit<io.github.muntashirakon.adb.AdbStream> { openStream("exec:$comando") }.get(10, TimeUnit.SECONDS)
-        } catch (e: java.util.concurrent.TimeoutException) {
-            alFallar?.invoke()
-            throw IOException("La TV no abrió el video.")
-        } finally {
-            tarea.shutdownNow()
-        }
+        return abrir("exec:$comando")
     }
 
-    /**
-     * Abre un canal con tope. La librería espera sin límite y, mientras espera, traba a todos los demás
-     * (hasta el «¿sigue conectada?»), así que un solo canal colgado dejaba la app en «Reconectando».
-     */
-    private fun abrir(servicio: String): io.github.muntashirakon.adb.AdbStream {
-        val tarea = Executors.newSingleThreadExecutor()
-        try {
-            return tarea.submit<io.github.muntashirakon.adb.AdbStream> { openStream(servicio) }.get(15, TimeUnit.SECONDS)
-        } catch (e: java.util.concurrent.ExecutionException) {
-            throw (e.cause as? Exception) ?: e
-        } catch (e: java.util.concurrent.TimeoutException) {
-            alFallar?.invoke()
-            throw IOException("La TV no contestó.")
-        } finally {
-            tarea.shutdownNow()
-        }
-    }
+    /** Abre un canal y, si la tele no contesta, avisa con [alFallar]. */
+    private fun abrir(servicio: String): AdbStream = vigilado { openStream(servicio) }
 
     /** Instala un APK enviándolo por la conexión (igual que "adb install"). */
     fun instalarApk(apk: ByteArray): String {
@@ -210,7 +194,7 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
                 i += n
             }
             salida.flush()
-            return leerTodo(stream.openInputStream()).trim()
+            return leerTodo(Canales.entrada(stream)).trim()
         } finally {
             cerrarSinError(stream)
         }
@@ -286,9 +270,9 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
     @Synchronized
     private fun asegurarConexion() {
         if (isConnected) return
-        val host = ultimoHost ?: throw IOException("Primero tocá Conectar.")
+        val host = ultimoHost ?: throw IOException("Primero conectá una tele.")
         if (!reconectar(host, ultimoPuerto)) {
-            throw IOException("Se perdió la conexión con la TV.")
+            throw IOException("Se perdió la conexión con la tele.")
         }
     }
 
@@ -351,7 +335,7 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
                 progreso(total)
             }
             salida.flush()
-            return leerTodo(stream.openInputStream()).trim()
+            return leerTodo(Canales.entrada(stream)).trim()
         } finally {
             cerrarSinError(stream)
         }
@@ -362,7 +346,7 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
         asegurarConexion()
         val stream = abrir("exec:cat ${comillas(ruta)}")
         try {
-            val entrada = stream.openInputStream()
+            val entrada = Canales.entrada(stream)
             val buffer = ByteArray(64 * 1024)
             var total = 0L
             try {
