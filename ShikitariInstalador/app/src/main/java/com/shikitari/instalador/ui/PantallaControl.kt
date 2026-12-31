@@ -48,7 +48,7 @@ fun PestanaControl(app: EstadoApp, control: EstadoControl, finDeLaTele: Dp) {
     val vivo by animateFloatAsState(if (anda) 1f else 0.38f, label = "vivo")
     val mandar: (String) -> Unit = { if (app.hayTv()) control.mandarTecla(it) }
     Column(
-        Modifier.fillMaxSize().padding(top = finDeLaTele + 18.dp, bottom = margenes.abajo + 16.dp, start = 16.dp, end = 16.dp).graphicsLayer { alpha = vivo },
+        Modifier.fillMaxSize().padding(top = finDeLaTele + 18.dp, bottom = margenes.abajo + 26.dp, start = 16.dp, end = 16.dp).graphicsLayer { alpha = vivo },
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Superficie(control.luz, { vivo }, anda, Modifier.weight(1f).fillMaxWidth().heightIn(min = 150.dp)) { t, como ->

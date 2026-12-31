@@ -101,12 +101,20 @@ class Sistema(private val casa: MainActivity) {
 
     private val servicioInicio get() = "${casa.packageName}/${InicioService::class.java.name}"
 
-    fun servicioInicioActivo() =
-        Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)?.contains(servicioInicio) == true
+    private fun servicios() = (Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").split(':').filter { it.isNotBlank() }
 
-    /** Si el servicio del botón Inicio se apagó solo, lo vuelve a prender (solo si se había activado y hay permiso). */
+    fun servicioInicioActivo() = servicioInicio in servicios()
+
+    /** El botón Inicio abre una sola pantalla: con dos de la casa prendidas a la vez, una termina tapando a la otra. */
+    private fun esDeOtraPantalla(servicio: String) = servicio.substringBefore('/') in OTRAS_PANTALLAS
+
+    /**
+     * Si el servicio del botón Inicio se apagó solo, lo vuelve a prender (solo si se había activado y hay permiso).
+     * Si lo que pasó es que se eligió otra pantalla de la casa (desde la app del celular), queda esa.
+     */
     fun asegurarServicioInicio() {
-        if (Apps.prefs(casa).getBoolean("boton_inicio", false) && puedeAjustar() && !servicioInicioActivo()) ponerServicio(true)
+        if (!Apps.prefs(casa).getBoolean("boton_inicio", false) || !puedeAjustar()) return
+        if (!servicioInicioActivo() && servicios().none(::esDeOtraPantalla)) ponerServicio(true)
     }
 
     /** Prende o apaga el servicio que trae a Ziota con el botón Inicio. */
@@ -121,8 +129,8 @@ class Sistema(private val casa: MainActivity) {
     }
 
     private fun ponerServicio(prender: Boolean) {
-        val otros = (Settings.Secure.getString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").split(':').filter { it.isNotBlank() && it != servicioInicio }
-        val quedan = if (prender) otros + servicioInicio else otros
+        val otros = servicios() - servicioInicio
+        val quedan = if (prender) otros.filterNot(::esDeOtraPantalla) + servicioInicio else otros
         Settings.Secure.putString(r, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, quedan.joinToString(":"))
         Settings.Secure.putInt(r, Settings.Secure.ACCESSIBILITY_ENABLED, if (quedan.isEmpty()) 0 else 1)
     }
@@ -147,6 +155,7 @@ class Sistema(private val casa: MainActivity) {
 
     companion object {
         const val PEDIDO_BLUETOOTH = 8
+        private val OTRAS_PANTALLAS = setOf("com.milauncher.tv", "com.pachi.tv.trabajo")
         val esFireTv = Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
 
         // ---------- Estado ----------

@@ -1,6 +1,7 @@
 package com.shikitari.instalador.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,10 +49,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Las pantallas de inicio que se le pueden poner a la tele. */
-enum class Launcher(val nombre: String, val resumen: String, @DrawableRes val foto: Int) {
-    ZIOTA("Ziota", "El de casa", R.drawable.f_ziota),
-    SHIKITARI("Shikitari TV", "Con tus gatos", R.drawable.f_shikitari),
-    SOLARI("Solari", "Para la inmobiliaria", R.drawable.f_solari),
+enum class Launcher(val nombre: String, val resumen: String, @DrawableRes val foto: Int, val servicio: String) {
+    ZIOTA("Ziota", "El de casa", R.drawable.f_ziota, AccionesTv.PACHI.servicioInicio),
+    SHIKITARI("Shikitari TV", "Con tus gatos", R.drawable.f_shikitari, AccionesTv.SERVICIO_INICIO),
+    SOLARI("Solari", "Para la inmobiliaria", R.drawable.f_solari, AccionesTv.SOLARI.servicioInicio),
 }
 
 /** Pestaña Más: lo que se usa cada tanto. */
@@ -58,6 +60,8 @@ enum class Launcher(val nombre: String, val resumen: String, @DrawableRes val fo
 fun PestanaMas(app: EstadoApp, irA: (Ruta) -> Unit) {
     val margenes = LocalMargenes.current
     val rollo = rememberScrollState()
+    // Se vuelve a mirar después de cada cosa que se le hace a la tele.
+    val conInicio by produceState(emptySet<Launcher>(), app.conectada?.ip, app.cartel.vez) { value = withContext(Dispatchers.IO) { app.conInicio() } }
     Column(
         Modifier.fillMaxSize().padding(top = margenes.arriba).desvanecerArriba(cuanto = rememberApagado(rollo)).verticalScroll(rollo)
             .padding(top = 4.dp, bottom = margenes.abajo + 28.dp),
@@ -68,7 +72,9 @@ fun PestanaMas(app: EstadoApp, irA: (Ruta) -> Unit) {
                 Column(Modifier.width(216.dp).clickable(role = Role.Button) { irA(Ruta.Inicio(l)) }) {
                     Foto(l.foto, 14.dp)
                     Text(l.nombre, style = Letras.fuerte, modifier = Modifier.padding(top = 10.dp))
-                    Text(l.resumen, style = Letras.detalle)
+                    Crossfade(l in conInicio, label = "en uso") { enUso ->
+                        if (enUso) Text("La abre el botón Inicio", style = Letras.detalle, color = Colores.texto) else Text(l.resumen, style = Letras.detalle)
+                    }
                 }
             }
         }
@@ -110,7 +116,8 @@ fun PantallaLauncher(app: EstadoApp, cual: Launcher, volver: () -> Unit, elegirP
     var version by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(app.conectada?.ip, app.cartel.vez) {
         version = withContext(Dispatchers.IO) {
-            if (cual == Launcher.SHIKITARI) app.notaDeVersion(AccionesTv.PAQUETE_SHIKITARI, "shikitari-tv.apk") else app.notaDeVersion(modelo.paquete, modelo.apk)
+            val nota = if (cual == Launcher.SHIKITARI) app.notaDeVersion(AccionesTv.PAQUETE_SHIKITARI, "shikitari-tv.apk") else app.notaDeVersion(modelo.paquete, modelo.apk)
+            if (cual in app.conInicio()) listOfNotNull(nota, "La abre el botón Inicio.").joinToString(" ") else nota
         }
     }
     val paquete = if (cual == Launcher.SHIKITARI) AccionesTv.PAQUETE_SHIKITARI else modelo.paquete

@@ -439,6 +439,13 @@ class EstadoApp(contextoActividad: Context) {
         return acciones.usarModeloConInicio(AccionesTv.PACHI)
     }
 
+    /** Cuáles de nuestras pantallas abre el botón Inicio de la tele (tendría que ser una sola). Tarda un poco: llamar desde atrás. */
+    fun conInicio(): Set<Launcher> {
+        if (conectada == null) return emptySet()
+        val servicios = tv.leerSuave("settings get secure enabled_accessibility_services", 6)?.trim()?.split(':') ?: return emptySet()
+        return Launcher.entries.filter { it.servicio in servicios }.toSet()
+    }
+
     /** Qué versión de una pantalla de inicio tiene la tele y cuál trae esta app. Tarda un poco: llamar desde atrás. */
     fun notaDeVersion(paquete: String, archivo: String): String? {
         if (conectada == null) return null

@@ -129,7 +129,7 @@ fun AppShikitari(app: EstadoApp, control: EstadoControl, archivos: EstadoArchivo
     }
     // Si la app no deja ver su imagen, la luz es la de sus colores. Y se mira cada tanto cuál es, porque no hay otra forma de notarlo.
     val cara = control.abierta?.let { control.caras.de(it) }
-    LaunchedEffect(control.protegida, cara) { if (control.protegida && cara != null) luz.alumbrar(cara.luz, cara.sombra) }
+    LaunchedEffect(control.protegida, control.dormida, cara) { if (control.protegida) { if (!control.dormida && cara != null) luz.alumbrar(cara.luz, cara.sombra) else luz.apagar() } }
     LaunchedEffect(control.protegida, mirando) {
         while (mirando && control.protegida) {
             control.mirarAbierta()

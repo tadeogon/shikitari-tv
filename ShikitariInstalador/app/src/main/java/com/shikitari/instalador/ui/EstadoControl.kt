@@ -81,6 +81,7 @@ class EstadoControl(private val app: EstadoApp) {
 
     fun cerrar() {
         despertar()
+        dejarDeContar()
         hiloCaptura.shutdownNow()
         hiloTeclas.shutdownNow()
         hiloVolumen.shutdownNow()
@@ -100,8 +101,9 @@ class EstadoControl(private val app: EstadoApp) {
         imagen = null
         aviso = null
         abierta = null
+        dormida = false
         protegida = false
-        oscuraDesde = 0L
+        dejarDeContar()
         if (app.conectada == null) luz.apagar()
     }
 
@@ -138,24 +140,30 @@ class EstadoControl(private val app: EstadoApp) {
     /** Netflix y otras apps protegidas salen negras. Si dura un rato, se avisa y la luz pasa a ser la de la app. */
     var protegida by mutableStateOf(false)
         private set
-    private var oscuraDesde = 0L
+    private val reloj = Handler(Looper.getMainLooper())
+    private var contando = false
+    /** Con la tele quieta no llegan más imágenes: que sigue negra lo dice el reloj, no la imagen siguiente. */
+    private val sigueNegra = Runnable {
+        contando = false
+        protegida = true
+        luz.apagar()
+        mirarAbierta()
+    }
+
+    private fun dejarDeContar() {
+        reloj.removeCallbacks(sigueNegra)
+        contando = false
+    }
 
     /** Llega una imagen chica de la tele (de [EstadoLuz.MEDIO_ANCHO] × [EstadoLuz.MEDIO_ALTO]). Se llama en la pantalla. */
     fun llegoLuz(chica: Bitmap) {
-        val negra = esNegra(chica)
-        val ahora = System.currentTimeMillis()
-        if (!negra) {
-            oscuraDesde = 0L
+        if (!esNegra(chica)) {
+            dejarDeContar()
             protegida = false
             luz.alumbrar(chica)
-            return
-        }
-        if (oscuraDesde == 0L) oscuraDesde = ahora
-        if (ahora - oscuraDesde < 2500) return
-        if (!protegida) {
-            protegida = true
-            luz.apagar()
-            mirarAbierta()
+        } else if (!protegida && !contando) {
+            contando = true
+            reloj.postDelayed(sigueNegra, 2500)
         }
     }
 
@@ -171,12 +179,17 @@ class EstadoControl(private val app: EstadoApp) {
     var abierta by mutableStateOf<String?>(null)
         private set
 
+    /** La tele está en reposo: se ve negra porque no hay nada prendido, no porque una app se tape. */
+    var dormida by mutableStateOf(false)
+        private set
+
     fun mirarAbierta() {
         if (app.conectada == null) return
         hiloApps.execute {
-            val t = app.tv.leerSuave("dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'") ?: return@execute
+            val t = app.tv.leerSuave("dumpsys activity activities | grep -m1 -E 'mResumedActivity|topResumedActivity'; dumpsys power | grep -m1 mWakefulness=") ?: return@execute
             val pkg = Regex("u\\d+ ([\\w.]+)/").find(t)?.groupValues?.get(1)
-            app.enUi { abierta = pkg }
+            val reposo = Regex("mWakefulness=(\\w+)").find(t)?.groupValues?.get(1) in setOf("Asleep", "Dozing")
+            app.enUi { abierta = pkg; dormida = reposo }
         }
     }
 

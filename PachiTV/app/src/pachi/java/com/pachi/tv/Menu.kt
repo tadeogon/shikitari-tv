@@ -49,11 +49,12 @@ class Menu(casa: MainActivity, secciones: List<Pair<String, String>>, actual: St
     init {
         addView(columna)
         val palabras = secciones.map { (clave, titulo) -> Palabra(titulo, true, 0) { casa.sacar(this); if (clave.isEmpty()) casa.inicio.volverArriba() else casa.inicio.irA(clave) } }
-        for (p in palabras) columna.sumar(p, dp(44), ancho = p.ancho)
-        columna.hueco(dp(22))
-        for (o in acciones) {
+        // Entre palabra y palabra hay más aire que entre la línea y la palabra que rodea: así se ve de quién es la línea.
+        for ((i, p) in palabras.withIndex()) columna.sumar(p, dp(44), antes = if (i > 0) dp(8) else 0, ancho = p.ancho)
+        columna.hueco(dp(30))
+        for ((i, o) in acciones.withIndex()) {
             val p = Palabra(o.texto, false, o.icono) { if (!o.sigue) casa.sacar(this); o.hacer() }
-            columna.sumar(p, dp(40), ancho = p.ancho)
+            columna.sumar(p, dp(40), antes = if (i > 0) dp(6) else 0, ancho = p.ancho)
         }
         inicial = secciones.indexOfFirst { it.first == actual }.coerceAtLeast(0)
         columna.elegir(inicial, yaMismo = true)

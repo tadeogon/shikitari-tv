@@ -104,7 +104,7 @@ fun PantallaTele(app: EstadoApp, control: EstadoControl, mirando: Boolean, chica
         if (mirando && t != null && !control.videoFallo) androidx.compose.runtime.key(t.ip, t.puerto) {
             VistaVideo(app, control, Modifier.fillMaxSize().graphicsLayer { alpha = if (control.enVivo) opaca else 0f })
         }
-        if (chica && control.protegida && s == Situacion.VIENDO) control.abierta?.let { control.caras.de(it) }?.let { Logo(it, Modifier.fillMaxSize().padding(9.dp)) }
+        if (chica && control.protegida && !control.dormida && s == Situacion.VIENDO) control.abierta?.let { control.caras.de(it) }?.let { Logo(it, Modifier.fillMaxSize().padding(9.dp)) }
         if (!chica) Crossfade(if (s == Situacion.VIENDO && control.protegida) null else s, animationSpec = tween(240), label = "aviso") { que ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Aviso(que, app, control, irATeles) }
         }
@@ -116,7 +116,10 @@ private fun Aviso(s: Situacion?, app: EstadoApp, control: EstadoControl, irATele
     val nombre = (app.conectandoCon ?: app.conectada ?: app.noContesto)?.nombre ?: "la tele"
     Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when (s) {
-            null -> {
+            null -> if (control.dormida) {
+                Text("La tele está en reposo", style = Letras.fuerte, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 14.dp))
+                Pastilla("Prenderla") { control.mandarTecla("KEYCODE_WAKEUP") }
+            } else {
                 val cara = control.abierta?.let { control.caras.de(it) }
                 if (cara?.dibujo != null) Logo(cara, Modifier.size(150.dp, 64.dp))
                 Text("Esta app no deja mostrar su imagen. El control anda igual.", style = Letras.detalle, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
@@ -170,6 +173,16 @@ private fun VistaVideo(app: EstadoApp, control: EstadoControl, modifier: Modifie
                     private var superficie: Surface? = null
                     private val chica = Bitmap.createBitmap(EstadoLuz.MEDIO_ANCHO, EstadoLuz.MEDIO_ALTO, Bitmap.Config.ARGB_8888)
                     private var ultima = 0L
+                    // Unas pocas veces por segundo se mira de qué color es la imagen, para la luz. La última de una tanda
+                    // también cuenta: con la tele quieta no llega otra.
+                    private val mirar = object : Runnable {
+                        override fun run() {
+                            if (!control.enVivo) { postDelayed(this, 100); return }
+                            ultima = System.currentTimeMillis()
+                            runCatching { getBitmap(chica) }
+                            control.llegoLuz(chica)
+                        }
+                    }
 
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
                         st.setDefaultBufferSize(VideoTv.ANCHO, VideoTv.ALTO)
@@ -185,16 +198,14 @@ private fun VistaVideo(app: EstadoApp, control: EstadoControl, modifier: Modifie
                         video = null
                         superficie?.release()
                         superficie = null
+                        removeCallbacks(mirar)
                         return true
                     }
 
-                    // Unas pocas veces por segundo se mira de qué color es la imagen, para la luz.
                     override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
-                        val ahora = System.currentTimeMillis()
-                        if (ahora - ultima < 220 || !control.enVivo) return
-                        ultima = ahora
-                        runCatching { getBitmap(chica) }
-                        control.llegoLuz(chica)
+                        removeCallbacks(mirar)
+                        val falta = 220 - (System.currentTimeMillis() - ultima)
+                        if (falta <= 0) mirar.run() else postDelayed(mirar, falta)
                     }
                 }
             }
