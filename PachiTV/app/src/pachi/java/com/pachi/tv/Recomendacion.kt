@@ -152,12 +152,15 @@ object Recomendacion {
         }, "para-hoy").start()
     }
 
-    /** Las que encajan con los gustos elegidos. */
-    fun candidatas(c: Context) = Catalogo.elegir(c, GENEROS.indexOfFirst { it.first == genero(c) }.coerceAtLeast(0), nota(c), desde(c))
+    private fun lugarDelGenero(c: Context) = GENEROS.indexOfFirst { it.first == genero(c) }.coerceAtLeast(0)
+
+    /** Cuántas encajan con los gustos elegidos. */
+    fun cuenta(c: Context) = Catalogo.contar(c, lugarDelGenero(c), nota(c), desde(c))
+    fun candidatas(c: Context) = Catalogo.elegir(c, lugarDelGenero(c), nota(c), desde(c))
 
     /** Cada día, la siguiente de la lista; «Mostrar otra» adelanta una. */
     private fun elegir(c: Context): JSONObject? {
-        val ids = candidatas(c).ids
+        val ids = candidatas(c)
         if (ids.isEmpty()) return null
         val ahora = System.currentTimeMillis()
         val dia = ((ahora + TimeZone.getDefault().getOffset(ahora)) / 86_400_000L).toInt() + Apps.prefs(c).getInt("reco_salto", 0)

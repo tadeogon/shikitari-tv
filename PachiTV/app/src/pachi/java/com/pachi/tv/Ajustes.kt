@@ -119,7 +119,7 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
 
     /** Cuántas encajan con lo elegido; si son poquitas, avisa hasta qué nota baja. */
     private fun cuantasHay(): String {
-        val e = Recomendacion.candidatas(casa)
+        val e = Recomendacion.cuenta(casa)
         val pedida = Recomendacion.nota(casa)
         if (e.nota >= pedida) return "Cambia la de hoy por la siguiente. Con estos gustos hay ${"%,d".format(Locale("es", "AR"), e.exactas)} series."
         val hay = when (e.exactas) { 0 -> "no hay ninguna"; 1 -> "hay una sola"; else -> "hay solo ${e.exactas}" }

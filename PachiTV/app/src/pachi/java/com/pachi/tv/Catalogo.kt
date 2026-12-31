@@ -13,8 +13,8 @@ import kotlin.math.roundToInt
  */
 object Catalogo {
 
-    /** [ids] son las que se van a ir mostrando; [exactas], cuántas cumplen todo; [nota], hasta dónde hubo que bajar. */
-    class Eleccion(val ids: IntArray, val exactas: Int, val nota: Double)
+    /** [exactas], cuántas cumplen todo; [nota], hasta dónde hubo que bajar. */
+    class Cuenta(val exactas: Int, val nota: Double)
 
     private class Lista(val ids: IntArray, val anios: ByteArray, val notas: ByteArray, val fama: ByteArray, val generos: ShortArray)
 
@@ -41,25 +41,37 @@ object Catalogo {
         Lista(ids, columna(), columna(), columna(), ShortArray(n) { b.short }).also { lista = it }
     }
 
+    private fun Lista.encaja(i: Int, genero: Int, desde: Int) =
+        1900 + (anios[i].toInt() and 255) >= desde && (genero == 0 || (generos[i].toInt() shr (genero - 1)) and 1 == 1)
+
     /**
-     * Las que encajan con los gustos. [genero] es su lugar en [Recomendacion.GENEROS] (0 = todos). Si son muy pocas, la
-     * nota baja de a poco hasta juntar [MINIMO]: con gustos difíciles es mejor una que quedó cerca que ninguna.
+     * Cuántas cumplen con los gustos, y hasta qué nota conviene bajar. Si son muy pocas, la nota baja de a poco hasta juntar
+     * [MINIMO]: con gustos difíciles es mejor una que quedó cerca que ninguna. Es al instante: Ajustes lo muestra en vivo.
+     * [genero] es su lugar en [Recomendacion.GENEROS] (0 = todos).
      */
-    fun elegir(c: Context, genero: Int, nota: Double, desde: Int): Eleccion {
+    fun contar(c: Context, genero: Int, nota: Double, desde: Int): Cuenta {
         val l = leer(c)
-        val candidatas = l.ids.indices.filter { i ->
-            1900 + (l.anios[i].toInt() and 255) >= desde && (genero == 0 || (l.generos[i].toInt() shr (genero - 1)) and 1 == 1)
-        }
+        val porNota = IntArray(101)
+        for (i in l.ids.indices) if (l.encaja(i, genero, desde)) porNota[l.notas[i].toInt().coerceIn(0, 100)]++
         var tope = (nota * 10).roundToInt()
-        val exactas = candidatas.count { l.notas[it] >= tope }
-        while (tope > 60 && candidatas.count { l.notas[it] >= tope } < MINIMO) tope--
-        val porFama = candidatas.filter { l.notas[it] >= tope }.sortedWith(compareBy({ -l.fama[it] }, { l.ids[it] }))
+        var hay = 0
+        for (n in tope..100) hay += porNota[n]
+        val exactas = hay
+        while (tope > 60 && hay < MINIMO) hay += porNota[--tope]
+        return Cuenta(exactas, tope / 10.0)
+    }
+
+    /** Las que se van a ir mostrando, en orden. */
+    fun elegir(c: Context, genero: Int, nota: Double, desde: Int): IntArray {
+        val l = leer(c)
+        val tope = (contar(c, genero, nota, desde).nota * 10).roundToInt()
+        val porFama = l.ids.indices.filter { l.notas[it] >= tope && l.encaja(it, genero, desde) }.sortedWith(compareBy({ -l.fama[it] }, { l.ids[it] }))
         // Habiendo de sobra, solo las bien conocidas.
         val conocidas = porFama.count { l.fama[it] >= CONOCIDA }.coerceAtLeast(min(porFama.size, 40))
         val ids = porFama.take(conocidas).map { l.ids[it] }.toMutableList()
         // Mezcladas siempre igual: cada día toca la siguiente, y no se repite ninguna hasta haberlas visto todas.
         ids.shuffle(Random(genero * 1_000_003L + tope * 1009L + desde))
-        return Eleccion(ids.toIntArray(), exactas, tope / 10.0)
+        return ids.toIntArray()
     }
 
     private const val MINIMO = 12
