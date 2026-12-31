@@ -10,6 +10,7 @@ import android.os.Build
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
@@ -59,7 +60,10 @@ class Ficha(contexto: Context, val app: App, override val clave: String) : Pieza
     }
     private val caja = RectF()
     private val lugar = RectF()
+    /** La letra a tamaño normal, para medir si el nombre entra. */
+    private val medida = TextPaint(letra)
     private var nombre: CharSequence = app.nombre
+    private var renglon = 0f
     private var asoma = 1f
     private val aparecer = Vaiven(1f, 0.3f, 1f) { asoma = it; invalidate() }
 
@@ -92,11 +96,15 @@ class Ficha(contexto: Context, val app: App, override val clave: String) : Pieza
         marca.shader = LinearGradient(0f, 0f, w * 0.62f, h * 1.15f, c.luz, c.sombra, Shader.TileMode.CLAMP)
         val b = c.dibujo
         if (c.conNombre) {
+            // Un nombre largo se achica un poco antes de cortarse.
+            val entra = (w - dp(14f)) / max(1f, medida.measureText(app.nombre))
+            letra.textSize = medida.textSize * entra.coerceIn(0.84f, 1f)
             val lado = h * 0.43f
-            val alto = lado + dp(6f) + letra.textSize
-            val arriba = (h - alto) / 2 + dp(1f)
-            lugar.set((w - lado) / 2, arriba, (w + lado) / 2, arriba + lado)
-            nombre = TextUtils.ellipsize(app.nombre, letra, w - dp(16f), TextUtils.TruncateAt.END)
+            val arriba = (h - (lado + dp(6f) + medida.textSize)) / 2 + dp(1f)
+            val (aw, ah) = b?.let { Caras.enCuadro(it, lado) } ?: (0f to 0f)
+            lugar.set((w - aw) / 2, arriba + (lado - ah) / 2, (w + aw) / 2, arriba + (lado + ah) / 2)
+            renglon = if (b == null) (h + letra.textSize * 0.7f) / 2 else arriba + lado + dp(6f) + medida.textSize * 0.82f
+            nombre = TextUtils.ellipsize(app.nombre, letra, w - dp(12f), TextUtils.TruncateAt.END)
         } else if (b != null) {
             val (lw, lh) = Caras.medida(b, w * 0.62f, h * 0.48f, w * h * 0.155f)
             val x = ((w - lw) / 2).roundToInt().toFloat()
@@ -127,8 +135,7 @@ class Ficha(contexto: Context, val app: App, override val clave: String) : Pieza
         }
         if (cara.conNombre) {
             letra.color = conAlfa(Tono.TEXTO, mezclar(0.78f, 1f, prendida) * asoma)
-            val y = if (cara.dibujo == null) (height + letra.textSize * 0.7f) / 2 else lugar.bottom + dp(6f) + letra.textSize * 0.82f
-            c.drawText(nombre, 0, nombre.length, width / 2f, y, letra)
+            c.drawText(nombre, 0, nombre.length, width / 2f, renglon, letra)
         }
     }
 }

@@ -227,7 +227,9 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
     private fun apuntarDesplazamiento() {
         val r = renglones.getOrNull(fila) ?: return
         val fondo = max(0f, lienzo.alto + dp(Medida.MARGEN) - alturaPantalla())
-        baja.meta = if (fila == 0) 0f else (r.arriba - dp(PINZA)).coerceIn(0f, fondo)
+        // El segundo renglón de una categoría ya se ve entero: se elige sin correr nada. Del tercero en adelante, sí corre.
+        val lugar = dp(PINZA) + if (r.numero > 0) r.alto + dp(Medida.HUECO) else 0
+        baja.meta = if (fila == 0) 0f else (r.arriba - lugar).coerceIn(0f, fondo)
         isla.achicar(fila > 0)
         // Con algo abierto encima, el fondo lo decide lo que está encima (al volver de otra app esto pasa por acá igual).
         if (casa.arribaDeTodo(this)) casa.escena.velar(if (fila == 0) 0f else 1f)
@@ -455,6 +457,7 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
             // Las filas que suben se apagan antes de llegar a la hora y a la isla (la recomendación es alta: cuenta su borde).
             val a = tramo(r.arriba + min(r.alto / 2f, dp(40f)) - y, dp(92f), dp(126f))
             r.alpha = a
+            r.atenuarTitulo(tramo(r.arriba - r.altoTitulo - y, dp(70f), dp(100f)))
             r.visibility = if (a <= 0.01f || r.arriba - r.altoTitulo - y > alto) INVISIBLE else VISIBLE
         }
         // La hora grande viaja a la esquina y ahí la releva la chica, que hace el último tramo encima de ella.
@@ -494,7 +497,7 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
         const val OCULTAS = "ocultas"
         const val PARA_HOY = "para_hoy"
         private const val CRECE_DOCK = 1.21f
-        private const val CRECE = 1.14f
+        private const val CRECE = 1.12f
         /** Dónde queda la fila elegida al bajar. */
         private const val PINZA = 182
         /** Cuánto de abajo de todo se oscurece. */

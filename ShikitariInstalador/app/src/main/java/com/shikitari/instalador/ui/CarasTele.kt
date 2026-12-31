@@ -27,7 +27,8 @@ class CarasTele(private val app: EstadoApp) {
 
     class DeZiota(val nombres: Map<String, String>, val versiones: Map<String, Long>, val favoritas: List<String>)
 
-    private class Marca(@DrawableRes val logo: Int, val luz: Long, val sombra: Long)
+    /** [conNombre] para las que tienen un dibujo que no dice cómo se llaman (igual que en la tele). */
+    private class Marca(@DrawableRes val logo: Int, val luz: Long, val sombra: Long, val conNombre: Boolean = false)
 
     private val listas = mutableStateMapOf<String, CaraTele>()
     private val pedidas = HashSet<String>()
@@ -49,7 +50,7 @@ class CarasTele(private val app: EstadoApp) {
     private fun incluida(pkg: String): CaraTele? {
         val m = MARCAS[pkg] ?: return null
         val o = BitmapFactory.Options().apply { inScaled = false }
-        return CaraTele(BitmapFactory.decodeResource(app.contexto.resources, m.logo, o)?.asImageBitmap(), false, Color(m.luz), Color(m.sombra))
+        return CaraTele(BitmapFactory.decodeResource(app.contexto.resources, m.logo, o)?.asImageBitmap(), m.conNombre, Color(m.luz), Color(m.sombra))
     }
 
     /** El nombre del archivo lleva todo: app, versión, si va con nombre (s) o es el logo (l) y sus dos colores. */
@@ -132,9 +133,9 @@ class CarasTele(private val app: EstadoApp) {
             "tv.twitch.android.app" to TWITCH, "tv.twitch.android.viewer" to TWITCH,
             "com.kick.mobile" to Marca(R.drawable.l_kick, 0xFF1E5A12, 0xFF071A05),
             "com.spotify.tv.android" to Marca(R.drawable.l_spotify, 0xFF11602F, 0xFF041A0C),
-            "org.videolan.vlc" to Marca(R.drawable.l_vlc, 0xFF54270A, 0xFF140A02),
+            "org.videolan.vlc" to Marca(R.drawable.l_vlc, 0xFF54270A, 0xFF140A02, conNombre = true),
             "com.android.vending" to Marca(R.drawable.l_play, 0xFF2D4650, 0xFF0C1418),
-            "com.google.android.youtube.tvmusic" to Marca(R.drawable.l_ytmusic, 0xFF480A0D, 0xFF120304),
+            "com.google.android.youtube.tvmusic" to Marca(R.drawable.l_ytmusic, 0xFF480A0D, 0xFF120304, conNombre = true),
         )
     }
 }

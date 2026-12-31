@@ -63,13 +63,17 @@ class Despegue(contexto: Context) : View(contexto) {
         val r = radio * (1 - p)
         c.drawRoundRect(caja, r, r, fondo)
         val b = cara.dibujo ?: return
-        val chico = if (cara.conNombre) RectF(0f, 0f, desde.height() * 0.43f, desde.height() * 0.43f) else medida(b, desde.width(), desde.height())
-        val grande = if (cara.conNombre) RectF(0f, 0f, dp(112f), dp(112f)) else medida(b, dp(440f), dp(250f))
+        val chico = if (cara.conNombre) enCuadro(b, desde.height() * 0.43f) else medida(b, desde.width(), desde.height())
+        val grande = if (cara.conNombre) enCuadro(b, dp(112f)) else medida(b, dp(440f), dp(250f))
         val w = mezclar(chico.width(), grande.width(), p)
         val h = mezclar(chico.height(), grande.height(), p)
-        lugar.set(caja.centerX() - w / 2, caja.centerY() - h / 2, caja.centerX() + w / 2, caja.centerY() + h / 2)
+        // En la ficha el dibujo va un poco más arriba del medio, para dejarle lugar al nombre: sale desde ahí.
+        val y = caja.centerY() - if (cara.conNombre) desde.height() * 0.105f * (1 - p) else 0f
+        lugar.set(caja.centerX() - w / 2, y - h / 2, caja.centerX() + w / 2, y + h / 2)
         c.drawBitmap(b, null, lugar, dibujo)
     }
+
+    private fun enCuadro(b: android.graphics.Bitmap, lado: Float) = Caras.enCuadro(b, lado).let { (w, h) -> RectF(0f, 0f, w, h) }
 
     private fun medida(b: android.graphics.Bitmap, w: Float, h: Float): RectF {
         val (lw, lh) = Caras.medida(b, w * 0.62f, h * 0.48f, w * h * 0.155f)

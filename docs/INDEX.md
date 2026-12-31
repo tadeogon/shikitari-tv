@@ -89,6 +89,7 @@ Código: `MiLauncherTV/app/src/main/java/com/milauncher/tv/` (`MainActivity.kt`,
 ## Teles y documentación
 | Dónde | Qué |
 |---|---|
+| `PachiTV/medir/cuadros.sh` | Mide en una tele de verdad cuántos cuadros llegan a tiempo y en qué se va cada uno (cómo usarlo, arriba en el archivo) |
 | `Notas/contexto.md` | Equipos, direcciones adb, versiones, lo aprendido |
 | `Registros/firestick-cambios.txt` | Cambios hechos en cada tele (anotar acá) |
 | `Registros/firestick-limpieza.txt` | Limpieza del Fire Stick |

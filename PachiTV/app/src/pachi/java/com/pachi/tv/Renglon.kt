@@ -53,6 +53,9 @@ class Renglon(
 
     override fun hasOverlappingRendering() = false
 
+    /** El título se apaga antes de llegar a la hora, aunque las fichas todavía se vean. */
+    fun atenuarTitulo(a: Float) { cartel?.alpha = a }
+
     /** Pone las fichas. Las que ya estaban viajan a su lugar nuevo; las que se fueron desaparecen. */
     fun poner(nuevas: List<Pieza>, animar: Boolean) {
         val antes = piezas.toList()

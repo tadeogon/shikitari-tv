@@ -170,7 +170,7 @@ class Abiertas(casa: MainActivity) : Capa(casa), Animado {
                 marca.alpha = (prendida * 255).toInt()
                 c.drawRoundRect(0f, 0f, w, h, radio, radio, marca)
                 cara.dibujo?.let {
-                    val (lw, lh) = if (cara.conNombre) dp(84f) to dp(84f) else Caras.medida(it, w * 0.56f, h * 0.44f, w * h * 0.13f)
+                    val (lw, lh) = if (cara.conNombre) Caras.enCuadro(it, dp(84f)) else Caras.medida(it, w * 0.56f, h * 0.44f, w * h * 0.13f)
                     dibujo.alpha = (mezclar(0.8f, 1f, prendida) * 255).toInt()
                     c.drawBitmap(it, null, RectF((w - lw) / 2, (h - lh) / 2, (w + lw) / 2, (h + lh) / 2), dibujo)
                 }

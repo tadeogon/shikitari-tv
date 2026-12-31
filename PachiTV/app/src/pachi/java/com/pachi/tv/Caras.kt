@@ -17,6 +17,8 @@ import android.os.Looper
 import android.os.Process
 import java.io.File
 import java.util.concurrent.Executors
+import kotlin.math.min
+import kotlin.math.max
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -38,7 +40,8 @@ class Cara(
  */
 object Caras {
 
-    private class Marca(val logo: Int, val luz: Long, val sombra: Long)
+    /** [conNombre] para las que tienen un dibujo que no dice cómo se llaman. */
+    private class Marca(val logo: Int, val luz: Long, val sombra: Long, val conNombre: Boolean = false)
 
     private val YOUTUBE = Marca(R.drawable.hero_youtube, 0xFF5C1417, 0xFF17090A)
     private val PRIME = Marca(R.drawable.hero_prime, 0xFF1490F5, 0xFF07429B)
@@ -56,9 +59,9 @@ object Caras {
         "tv.twitch.android.app" to TWITCH, "tv.twitch.android.viewer" to TWITCH,
         "com.kick.mobile" to Marca(R.drawable.hero_kick, 0xFF1E5A12, 0xFF071A05),
         "com.spotify.tv.android" to Marca(R.drawable.hero_spotify, 0xFF11602F, 0xFF041A0C),
-        "org.videolan.vlc" to Marca(R.drawable.hero_vlc, 0xFF54270A, 0xFF140A02),
+        "org.videolan.vlc" to Marca(R.drawable.hero_vlc, 0xFF54270A, 0xFF140A02, conNombre = true),
         "com.android.vending" to Marca(R.drawable.hero_play, 0xFF2D4650, 0xFF0C1418),
-        "com.google.android.youtube.tvmusic" to Marca(R.drawable.hero_ytmusic, 0xFF480A0D, 0xFF120304),
+        "com.google.android.youtube.tvmusic" to Marca(R.drawable.hero_ytmusic, 0xFF480A0D, 0xFF120304, conNombre = true),
     )
 
     private val NEUTRA_LUZ = 0xFF43464E.toInt()
@@ -119,7 +122,7 @@ object Caras {
     private fun sacar(c: Context, a: App): Cara {
         marcas[a.pkg]?.let { m ->
             val o = BitmapFactory.Options().apply { inScaled = false; inSampleSize = if (chicaMemoria(c)) 2 else 1 }
-            return Cara(BitmapFactory.decodeResource(c.resources, m.logo, o), false, m.luz.toInt(), m.sombra.toInt())
+            return Cara(BitmapFactory.decodeResource(c.resources, m.logo, o), m.conNombre, m.luz.toInt(), m.sombra.toInt())
         }
         val pm = c.packageManager
         val componente = android.content.ComponentName(a.pkg, a.actividad)
@@ -149,21 +152,46 @@ object Caras {
         val lado = SIMBOLO
         if (Build.VERSION.SDK_INT >= 26 && icono is AdaptiveIconDrawable) {
             icono.foreground?.let { frente ->
-                val b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
                 // La capa mide 108 y lo visible son los 72 del medio.
                 frente.setBounds(-lado / 4, -lado / 4, lado + lado / 4, lado + lado / 4)
-                frente.draw(Canvas(b))
+                val b = llenar { frente.draw(it) }
                 if (seVe(b)) return b
             }
         }
-        val b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
-        val lienzo = Canvas(b)
         val entero = aBitmap(icono, lado, lado)
         val esquinas = intArrayOf(entero.getPixel(3, 3), entero.getPixel(lado - 4, 3), entero.getPixel(3, lado - 4), entero.getPixel(lado - 4, lado - 4))
-        if (esquinas.all { Color.alpha(it) > 200 }) {
-            lienzo.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, lado.toFloat(), lado.toFloat()), lado * 0.24f, lado * 0.24f, Path.Direction.CW) })
+        val pincel = Paint(Paint.FILTER_BITMAP_FLAG)
+        if (!esquinas.all { Color.alpha(it) > 200 }) return llenar { it.drawBitmap(entero, 0f, 0f, pincel) }
+        val b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
+        Canvas(b).apply {
+            clipPath(Path().apply { addRoundRect(RectF(0f, 0f, lado.toFloat(), lado.toFloat()), lado * 0.24f, lado * 0.24f, Path.Direction.CW) })
+            drawBitmap(entero, 0f, 0f, pincel)
         }
-        lienzo.drawBitmap(entero, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+        return b
+    }
+
+    /** Muchos íconos traen el dibujo chiquito en el medio: se agranda hasta que ocupe su lugar como los demás. */
+    private fun llenar(dibujar: (Canvas) -> Unit): Bitmap {
+        val lado = SIMBOLO
+        val b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
+        dibujar(Canvas(b))
+        val px = IntArray(lado * lado)
+        b.getPixels(px, 0, lado, 0, 0, lado, lado)
+        var x0 = lado; var y0 = lado; var x1 = -1; var y1 = -1
+        for (i in px.indices) if (Color.alpha(px[i]) > 60) {
+            x0 = min(x0, i % lado); x1 = max(x1, i % lado)
+            y0 = min(y0, i / lado); y1 = max(y1, i / lado)
+        }
+        if (x1 < 0) return b
+        val k = min(lado * 0.92f / max(x1 - x0 + 1, y1 - y0 + 1), 1.6f)
+        if (k < 1.08f) return b
+        b.eraseColor(0)
+        Canvas(b).apply {
+            translate(lado / 2f, lado / 2f)
+            scale(k, k)
+            translate(-(x0 + x1 + 1) / 2f, -(y0 + y1 + 1) / 2f)
+            dibujar(this)
+        }
         return b
     }
 
@@ -347,7 +375,13 @@ object Caras {
     }
 
     /** Subirlo cuando cambia la forma de sacar los logos: los guardados viejos dejan de servir. */
-    private const val FORMATO = 2
+    private const val FORMATO = 3
+
+    /** Medida de un dibujo para que entre en un cuadrado sin deformarse. */
+    fun enCuadro(b: Bitmap, lado: Float): Pair<Float, Float> {
+        val e = lado / max(b.width, b.height)
+        return b.width * e to b.height * e
+    }
 
     /**
      * Medida de un logo según su superficie y no según su caja: así todos pesan lo mismo a la vista y uno alto
