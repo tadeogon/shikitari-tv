@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Lo que tiene solo Ziota (Solari no lo lleva). -->
+    <!-- Para que la orden de «prendé la computadora» llegue aunque la tele esté en reposo (Voz.kt) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <application>
         <!-- Le pasa a la app del celular los nombres y dibujos de las apps. Solo contesta a la consola de adb. -->
         <provider

@@ -41,3 +41,8 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 ## Falta probar
 - Volumen de la tele Samsung por Wi-Fi.
 - Guardar Apple TV (.apks) y reinstalar una copia guardada.
+
+## Prender la PC con la voz (Ziota 2.0.10, Instalador 5.1.0)
+- Camino: Google Home → Sinric Pro (cuenta gratis de Tade) → `Voz.kt` en Ziota → `Pcs.prender`. Las claves se cargan en el celular (Más, Computadoras, Google Home) y viajan a la tele con «Pasar a la tele».
+- Necesita el botón Inicio de Ziota activado: ese servicio la mantiene viva. Se ve cómo está con `content call --uri content://com.pachi.tv.puente --method voz`.
+- Falta medir en una tele de verdad: que el aviso llegue con la tele en reposo.

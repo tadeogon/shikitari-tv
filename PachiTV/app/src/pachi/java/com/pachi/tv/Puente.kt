@@ -4,6 +4,7 @@ import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
 import android.net.Uri
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import org.json.JSONArray
@@ -18,6 +19,9 @@ import java.util.zip.ZipOutputStream
  *
  *   content read --uri content://com.pachi.tv.puente/apps
  *   content read --uri 'content://com.pachi.tv.puente/caras?p=com.disney.disneyplus,com.stremio.one'
+ *   content read --uri content://com.pachi.tv.puente/pcs      (las computadoras de «Prender PC»)
+ *   content call --uri content://com.pachi.tv.puente --method pcs --arg '{"pcs":[…],"clave":"…","secreto":"…"}'
+ *   content call --uri content://com.pachi.tv.puente --method voz      (cómo está la conexión de [Voz])
  */
 class Puente : ContentProvider() {
 
@@ -25,13 +29,36 @@ class Puente : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val c = context ?: return null
+        val sinApps = uri.lastPathSegment == "pcs"
         return openPipeHelper(uri, "application/octet-stream", null, null) { salida, _, _, _, _ ->
             try {
-                ParcelFileDescriptor.AutoCloseOutputStream(salida).use { contestar(uri, it, Apps.paraElCelular(c)) }
+                ParcelFileDescriptor.AutoCloseOutputStream(salida).use { contestar(uri, it, if (sinApps) emptyList() else Apps.paraElCelular(c)) }
             } catch (e: Exception) {
                 Log.w("Ziota", "El celular se quedó sin respuesta", e)
             }
         }
+    }
+
+    /** Android no revisa el permiso en «call», a diferencia de «read»: hay que hacerlo acá. */
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        val c = context ?: return null
+        c.enforceCallingOrSelfPermission(android.Manifest.permission.DUMP, "Solo la consola de adb")
+        val r = when (method) {
+            "pcs" -> try {
+                val o = JSONObject(arg.orEmpty())
+                val bien = Pcs.guardar(c, o.getJSONArray("pcs").toString())
+                if (bien) {
+                    Voz.guardar(c, o.optString("clave"), o.optString("secreto"))
+                    Voz.arrancar(c)
+                }
+                if (bien) "ok" else "mal"
+            } catch (e: Exception) {
+                "mal"
+            }
+            "voz" -> if (Voz.estado != "apagada" && !Voz.conServicio) "sin servicio" else Voz.estado
+            else -> return null
+        }
+        return Bundle().apply { putString("respuesta", r) }
     }
 
     private fun contestar(uri: Uri, salida: OutputStream, apps: List<App>) {
@@ -42,6 +69,7 @@ class Puente : ContentProvider() {
                 apps.forEach { lista.put(JSONObject().put("p", it.pkg).put("n", it.nombre).put("v", it.version)) }
                 salida.write(JSONObject().put("apps", lista).put("favoritas", JSONArray(Apps.leerLista(c, Apps.FAVORITAS))).toString().toByteArray())
             }
+            "pcs" -> salida.write(Pcs.comoTexto(c).toByteArray())
             "caras" -> {
                 val pedidas = uri.getQueryParameter("p").orEmpty().split(',').toSet()
                 ZipOutputStream(salida).use { zip ->

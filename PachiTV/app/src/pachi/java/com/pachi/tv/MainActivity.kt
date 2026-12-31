@@ -554,7 +554,7 @@ class MainActivity : Activity() {
     fun menuPcs(ancla: RectF?) {
         val pcs = Pcs.lista(this)
         if (pcs.isEmpty()) {
-            avisos.decir("Todavía no hay computadoras cargadas", R.drawable.i_pc)
+            avisos.decir("Cargá las computadoras desde la app del celular", R.drawable.i_pc)
             return
         }
         val estados = arrayOfNulls<Boolean>(pcs.size)

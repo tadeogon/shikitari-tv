@@ -40,6 +40,20 @@ object Pcs {
         }
     }
 
+    /** La lista tal como está guardada, para pasársela a la app del celular. */
+    fun comoTexto(c: Context): String =
+        c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getString(CLAVE, null)?.ifBlank { null } ?: "[]"
+
+    /** Las que se prenden por voz: su número en Sinric Pro («voz», lo pone la app del celular) y cuál es. */
+    fun porVoz(c: Context): Map<String, Pc> = try {
+        val arr = JSONArray(comoTexto(c))
+        val todas = lista(c)
+        (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optString("voz").isNotBlank() }
+            .mapNotNull { o -> todas.firstOrNull { it.mac == o.optString("mac") }?.let { o.optString("voz") to it } }.toMap()
+    } catch (e: Exception) {
+        emptyMap()
+    }
+
     /** Guarda la lista que llega desde la PC con ADB (una sola vez). */
     fun guardar(c: Context, json: String): Boolean {
         return try {

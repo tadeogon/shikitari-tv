@@ -37,6 +37,8 @@ class InicioService : AccessibilityService() {
         getSharedPreferences("launcher", MODE_PRIVATE).edit().putBoolean("servicio_antes", true).apply()
         val sueño = IntentFilter(Intent.ACTION_DREAMING_STARTED).apply { addAction(Intent.ACTION_DREAMING_STOPPED) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(protector, sueño, RECEIVER_NOT_EXPORTED) else registerReceiver(protector, sueño)
+        Voz.conServicio = true
+        Voz.arrancar(this)
         // Solo en Fire TV: ahí los botones de apps no pasan por onKeyEvent (ver Botones.destinoFire).
         if (Build.MANUFACTURER.equals("Amazon", ignoreCase = true)) Thread({ vigilarFire() }, "botones-fire").start()
     }
@@ -49,6 +51,8 @@ class InicioService : AccessibilityService() {
 
     override fun onDestroy() {
         vivo = false
+        Voz.conServicio = false
+        Voz.parar()
         lector?.destroy()
         principal.removeCallbacksAndMessages(null)
         try { unregisterReceiver(protector) } catch (e: Exception) {}
