@@ -29,7 +29,7 @@ import java.lang.reflect.Method
 object Mando {
     private const val LARGA = "larga:"
     /** A cuántos milisegundos de la última noticia del celular se mira si todavía contesta. */
-    private val MIRADAS = longArrayOf(80_000, 120_000, 200_000)
+    private val MIRADAS = longArrayOf(8_000, 20_000, 34_000, 50_000, 70_000, 95_000, 130_000)
 
     private lateinit var gestor: Any
     private lateinit var inyectar: Method
@@ -59,7 +59,6 @@ object Mando {
         } catch (e: Exception) {
             // Se cortó la conexión.
         }
-        oido = SystemClock.elapsedRealtime()
         seFue = true
         cuidador?.join()
         System.exit(0)
@@ -71,26 +70,29 @@ object Mando {
     @Volatile private var seFue = false
 
     /**
-     * Con la imagen en vivo, el celular arma con la tele un enlace directo de Wi-Fi, sin el router en el medio (TDLS). Lo
-     * suelta él, un rato después de irse. Si ese aviso se pierde, el Fire Stick le sigue hablando por ahí para siempre: no se
-     * ven más entre ellos, aunque con el resto de la casa anden bien. Por eso, si hace rato que no se sabe nada de él, se
-     * mira si contesta y, si no, se lo suelta acá: vuelven en un segundo.
+     * Con la imagen en vivo, el celular arma con la tele un enlace directo de Wi-Fi, sin el router en el medio (TDLS). A los
+     * 10 segundos, más o menos, de que no se mandan nada lo suelta, y el Fire Stick no se entera: le sigue hablando por ahí y
+     * no se ven más entre ellos, aunque con el resto de la casa anden bien. Por eso, apenas no se sabe nada del celular, se
+     * mira si contesta y, si no, se suelta también de este lado: vuelven en un segundo.
      *
-     * No antes de tiempo, ni desde el celular: medido en los equipos, mientras uno de los dos lo tiene abierto, que lo suelte
-     * el otro los deja sin verse más de un minuto. Y ponerse de acuerdo no se puede, porque el aviso viaja por ese enlace.
+     * Si contesta puede ser que todavía no lo haya soltado (y soltarlo antes que él también los corta): se vuelve a mirar
+     * más tarde. Con aire entre una vez y otra, porque los pings también son hablarse y le estiran la vida.
      */
     private fun cuidarEnlace() = Thread {
         var miradas = 0
+        var suelto = false
         while (true) {
-            Thread.sleep(1_000)
+            Thread.sleep(500)
             val van = SystemClock.elapsedRealtime() - oido
             when {
-                van < MIRADAS.first() -> miradas = 0
-                miradas < MIRADAS.size -> if (van >= MIRADAS[miradas]) {
+                van < MIRADAS.first() -> { miradas = 0; suelto = false }
+                miradas == MIRADAS.size -> System.exit(0) // no vuelve: si se abre la app de nuevo, prende otro
+                van >= MIRADAS[miradas] -> {
                     miradas++
-                    if (!contesta()) soltarEnlace() else if (seFue) return@Thread
+                    val contesta = contesta()
+                    Log.i("Mando", "Sin noticias del celular hace ${van / 1000} s, ${if (contesta) "contesta" else "no contesta"}")
+                    if (!contesta) { soltarEnlace(); suelto = true } else if (suelto && seFue) System.exit(0)
                 }
-                seFue -> return@Thread
             }
         }
     }.apply { start() }
@@ -104,7 +106,7 @@ object Mando {
     }
 
     private fun contesta() = try {
-        ProcessBuilder("ping", "-c", "10", "-W", "1", celular).redirectErrorStream(true).start().run {
+        ProcessBuilder("ping", "-c", "4", "-i", "0.4", "-W", "2", celular).redirectErrorStream(true).start().run {
             inputStream.readBytes()
             waitFor() == 0
         }

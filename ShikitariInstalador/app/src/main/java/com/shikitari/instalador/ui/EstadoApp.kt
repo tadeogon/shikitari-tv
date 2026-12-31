@@ -98,7 +98,7 @@ class EstadoApp(contextoActividad: Context) {
     private val vuelta = object : Runnable {
         override fun run() {
             revisarConexion()
-            principal.postDelayed(this, 20_000)
+            principal.postDelayed(this, if (enlace == Enlace.PERDIDO || noContesto != null) 4_000 else 20_000)
         }
     }
 
@@ -106,7 +106,7 @@ class EstadoApp(contextoActividad: Context) {
         tv.alFallar = { revisarConexion() }
     }
 
-    /** Se llama al volver a la app: revisa enseguida y después cada 20 s. */
+    /** Se llama al volver a la app: revisa enseguida y después cada 20 s (cada 4 mientras no conecta). */
     fun iniciarVigia() {
         if (vigiaPrendido) return
         vigiaPrendido = true
@@ -122,15 +122,15 @@ class EstadoApp(contextoActividad: Context) {
     /** Revisa la conexión en segundo plano (si ya se está revisando, no hace nada). */
     fun revisarConexion() {
         if (conectada == null) return mirarSiVolvio()
-        // Si ya está perdida, no insisto más de una vez cada 15 s (si la TV vuelve, se reconecta sola).
+        // Si ya está perdida, se mira seguido si volvió, pero buscarla por toda la casa es solo una vez cada 15 s.
         val ahora = System.currentTimeMillis()
-        if (enlace == Enlace.PERDIDO && ahora - ultimaRevision < 15_000) return
+        val soloMirar = enlace == Enlace.PERDIDO && ahora - ultimaRevision < 15_000
         if (!revisando.compareAndSet(false, true)) return
-        ultimaRevision = ahora
+        if (!soloMirar) ultimaRevision = ahora
         try {
             vigia.execute {
                 try {
-                    tvLista()
+                    if (!soloMirar || conectada?.let { tv.atiende(it.ip, it.puerto) } == true) tvLista()
                 } finally {
                     revisando.set(false)
                 }
@@ -151,7 +151,7 @@ class EstadoApp(contextoActividad: Context) {
         try {
             vigia.execute {
                 try {
-                    if (tv.atiende(t.ip, t.puerto) || tv.atiende(t.ip, 5555) || BuscadorTvs.buscar(contexto, segundos = 3, ip = t.ip).isNotEmpty()) enUi {
+                    if (tv.atiende(t.ip, t.puerto) || tv.atiende(t.ip, 5555) || buscarla(ahora, t.ip)) enUi {
                         if (noContesto === t && conectandoCon == null) {
                             proximaSola = System.currentTimeMillis() + (30_000L shl minOf(vecesSola++, 4))
                             conectar(t, avisar = false, sola = true)
@@ -167,6 +167,13 @@ class EstadoApp(contextoActividad: Context) {
             revisando.set(false)
         }
     }
+    /** Puede haber cambiado de puerto: se la busca en el Wi-Fi, pero una vez cada 20 segundos. */
+    private fun buscarla(ahora: Long, ip: String): Boolean {
+        if (ahora - ultimaBusqueda < 20_000) return false
+        ultimaBusqueda = ahora
+        return BuscadorTvs.buscar(contexto, segundos = 3, ip = ip).isNotEmpty()
+    }
+    @Volatile private var ultimaBusqueda = 0L
     @Volatile private var nadieAtendio = false
     private var vecesSola = 0
     private var proximaSola = 0L
@@ -187,7 +194,9 @@ class EstadoApp(contextoActividad: Context) {
         if (tv.isConnected) tv.soltar() // quedó colgada
         // Camino corto: misma IP y mismo puerto, sin volver a leer todo lo de la TV. Es lo que pasa al volver
         // a la app: Android le corta la red a los 5 segundos de salir.
-        val enSeguida = t.puerto > 0 && try { tv.conectarSiHaceFalta(t.ip, t.puerto, sigue) { enUi { if (sigue()) pidePermiso = true } } } catch (e: Exception) { false }
+        val corto = { try { tv.conectarSiHaceFalta(t.ip, t.puerto, sigue) { enUi { if (sigue()) pidePermiso = true } } } catch (e: Exception) { false } }
+        // El celular y la tele pueden estar unos segundos sin verse después de cerrar la app (ver Mando.kt): se insiste un rato.
+        val enSeguida = t.puerto > 0 && (corto() || (!pidePermiso && tv.esperarQueAtienda(t.ip, t.puerto, 10_000, sigue) && corto()))
         if (enSeguida) {
             enUi { enlace = Enlace.BIEN; pidePermiso = false }
             return true

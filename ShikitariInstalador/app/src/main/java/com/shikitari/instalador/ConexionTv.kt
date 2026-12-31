@@ -290,6 +290,22 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
         false
     }
 
+    /** Golpea la puerta hasta que atiendan, [tope] milisegundos como mucho. Si la tele está pero ese puerto no, no insiste. */
+    fun esperarQueAtienda(host: String, puerto: Int, tope: Long, valer: () -> Boolean): Boolean {
+        val fin = System.nanoTime() + tope * 1_000_000
+        while (valer() && System.nanoTime() < fin) {
+            try {
+                java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, puerto), 1200) }
+                return true
+            } catch (e: java.net.ConnectException) {
+                if (e.message.orEmpty().contains("refused", true)) return false
+            } catch (e: IOException) {
+            }
+            Thread.sleep(300)
+        }
+        return false
+    }
+
     /** Conecta solo si hace falta: si otro pedido ya reconectó, usa esa conexión en vez de tirarla abajo. */
     @Synchronized
     fun conectarSiHaceFalta(host: String, puerto: Int, valer: () -> Boolean = { true }, alPedirPermiso: () -> Unit = {}): Boolean =
