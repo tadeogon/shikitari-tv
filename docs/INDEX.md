@@ -41,7 +41,7 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Protector.kt`, `Dormir.kt`, `Arranque.kt`, `Despegue.kt` | Protector, temporizador, presentación al prender y salto al abrir una app |
 | `Apps.kt`, `Sistema.kt`, `Guardado.kt` | Lista de apps y su orden, datos de la tele, lo que se guarda |
 | `InicioService.kt` | Botón Inicio del control: trae a Ziota antes de que se vea la pantalla de Google o Amazon. También los botones remapeados |
-| `Puente.kt`, `Mando.kt` | Para el celular: nombres y dibujos de las apps, y las teclas por el camino rápido |
+| `Puente.kt`, `Mando.kt` | Para el celular: nombres y dibujos de las apps, las teclas por el camino rápido, y destrabar el Wi-Fi si la tele y el celular dejan de verse |
 
 ### Solari (`app/src/trabajo/java/com/pachi/tv/`)
 `MainActivity.kt` (~2600 líneas, secciones con `grep -n "// ----------"`), `Tema.kt`, `AjustesPantalla.kt`, `CentroDeControl.kt`,
@@ -60,7 +60,7 @@ Lleva los APK de Ziota/Solari adentro en `app/src/main/assets/`. Cómo se ve y p
 | `AccionesTv.kt` | Lo que la app hace en la tele (listas de limpieza). **No modificar.** |
 | `ConexionTv.kt` | Conexión adb inalámbrica con la tele |
 | `../../../io/github/muntashirakon/adb/Canales.kt` | Arreglo de la librería de adb: que ninguna espera sea eterna |
-| `MisTvs.kt` | Teles guardadas |
+| `MisTvs.kt` | Teles guardadas, y buscarlas en el Wi-Fi |
 | `SamsungTv.kt` | Volumen de la tele Samsung por Wi-Fi |
 | `AyudaClaude.kt` | Ayuda con Claude (consulta la tele por adb) |
 | `RecorteActivity.kt` | Recortar foto de portada |
@@ -78,11 +78,11 @@ Lleva los APK de Ziota/Solari adentro en `app/src/main/assets/`. Cómo se ve y p
 | `ui/PantallaArchivos.kt`, `ui/EstadoArchivos.kt` | Archivos de la tele |
 | `ui/PantallaAgregar.kt`, `ui/PantallaBotones.kt`, `ui/PantallaClaude.kt`, `ui/PantallaHistorial.kt` | Agregar una tele, botones del control, Claude e historial |
 | `ui/Respaldo.kt` | Copia de seguridad de apps (APK) |
-| `ui/Tele.kt`, `ui/VideoTv.kt` | La imagen de la tele y el video en vivo |
+| `ui/Tele.kt`, `ui/VideoTv.kt`, `ui/RecetaVideo.kt` | La imagen de la tele, el video en vivo, y que la primera imagen salga sin esperar a las siguientes |
 | `ui/Luz.kt`, `ui/Linea.kt` | La luz que sale de la tele y la línea que corre |
 | `ui/Tema.kt`, `ui/Piezas.kt`, `ui/Hojas.kt`, `ui/Textos.kt` | Colores y letras, botones y filas, hojas de abajo, mensajes en criollo |
 
-## Shikitari TV — launcher viejo (`MiLauncherTV/`, v1.4)
+## Shikitari TV — launcher viejo (`MiLauncherTV/`, v1.5)
 Código: `MiLauncherTV/app/src/main/java/com/milauncher/tv/` (`MainActivity.kt`, `Protector.kt`, `Portada.kt`,
 `InicioService.kt`, `BotonInicioService.kt`, `Tema.kt`). Casi no se toca.
 
@@ -93,6 +93,7 @@ Código: `MiLauncherTV/app/src/main/java/com/milauncher/tv/` (`MainActivity.kt`,
 | `PachiTV/medir/cuadros.sh` | Mide en una tele de verdad cuántos cuadros llegan a tiempo y en qué se va cada uno (cómo usarlo, arriba en el archivo) |
 | `PachiTV/medir/inicio.sh` | Mide en una tele de verdad qué pasa al apretar Inicio: cuánto tarda en salir Ziota y si llega a verse la pantalla de la tele |
 | `ShikitariInstalador/medir/control.sh` | Mide el control del celular con una tele de verdad: cuánto tarda un toque en llegar y qué tan seguido se mueve la imagen |
+| `ShikitariInstalador/app/src/debug/…/ProbarVideo.kt`, `ProbarWifi.kt` | Pruebas que se corren en el celular por adb y no van en la app: qué decodificador muestra la primera imagen, y el enlace directo con la tele |
 | `Notas/contexto.md` | Equipos, direcciones adb, versiones, lo aprendido |
 | `Registros/firestick-cambios.txt` | Cambios hechos en cada tele (anotar acá) |
 | `Registros/firestick-limpieza.txt` | Limpieza del Fire Stick |

@@ -331,3 +331,15 @@ RESPALDO  Ziota 1.55 en C:\Users\Administrador\Proyectos\ziota-respaldo\ziota-ch
 INSTALADA com.pachi.tv 2.0.4 (versionCode 61) -> Success (estaba la 1.55). Siguen favoritas y fondo. Compilada con -m speed
 PRUEBA    abrir desde cero: antes 2,05 y 1,32 s, después 0,48 y 0,41 s. Memoria: antes 113 MB, después 93 MB. Sin cierres inesperados
 PRUEBA    cuadros que llegaron tarde en la 2.0.4: Inicio 3 de 105, bajar y subir 1 de 90, Centro de Control 3 de 119, menú 4 de 83
+
+== 2026-12-31, al mediodía: Ziota 2.0.5 e Instalador 5.0.4
+INSTALADA Shikitari TV 1.4 (com.milauncher.tv, el launcher de los gatos) en Fire Stick (02:55) y Chromecast (04:35): la puso Tade desde el celular. En el Fire Stick también quedó su protector de pantalla
+PERMISO   Fire Stick: pm grant com.pachi.tv android.permission.READ_LOGS (así Ziota se entera del botón Inicio antes de que se vea la pantalla de Amazon). Sigue dado después de reiniciar
+INSTALADA Shikitari Instalador 5.0.4 (versionCode 33) en el celular, 13:30 -> Success (estaba la 5.0.3), lleva Ziota 2.0.5 y Solari 1.55
+INSTALADA com.pachi.tv 2.0.5 (versionCode 62) en Fire Stick 192.168.100.71, 13:30 -> Success (estaba la 2.0.4)
+INSTALADA com.pachi.tv 2.0.5 (versionCode 62) en Chromecast 192.168.100.2, 13:51 -> Success (estaba la 2.0.4)
+CAMBIO    Fire Stick: el botón Inicio abre solo Ziota (lo eligió Tade). Se sacó el servicio de Inicio de Shikitari TV, que estaba prendido a la vez
+PRUEBA    Fire Stick, botón Inicio, después de reiniciarlo: Ziota adelante en 267 a 414 ms; de la pantalla de Amazon se pintan 1 o 2 cuadros y no se llega a ver
+PRUEBA    Chromecast: menú 0 y 1 cuadros tarde de 43 y 45 (en la 2.0.4, 9 de 34). Botón Inicio: 268 a 356 ms (la primera vez 1159), con la pantalla de Google asomando entre 3 y 22 cuadros
+PRUEBA    celular: abre en 253 ms. Control con el Fire Stick: el toque llega en 0 a 2 ms (error de la medición: 40); imagen fluida, casi siempre a menos de 25 ms entre cuadros
+FALLA     14:15: el celular y el Fire Stick dejaron de verse (con los demás equipos andaban bien). Era un enlace directo de Wi-Fi (TDLS) trabado del lado del Fire. A las 14:26 se cortó desde el Fire con enableTdls(celular, false) y volvieron al instante
