@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.SweepGradient
-import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
@@ -214,7 +213,7 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
             else -> 0
         }
 
-        private fun armar(total: Int) = texto ?: StaticLayout(detalle, chica, max(dp(80), anchoTexto(total)), Layout.Alignment.ALIGN_NORMAL, 1.14f, 0f, false).also { texto = it }
+        private fun armar(total: Int) = texto ?: parrafo(detalle, chica, max(dp(80), anchoTexto(total)), 1.14f).also { texto = it }
 
         fun alto(total: Int) = dp(41) + armar(total).height + dp(12)
 

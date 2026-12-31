@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shikitari.instalador.Bitacora
@@ -81,16 +82,18 @@ private fun FilaHecho(h: Hecho) {
     val detalle = remember(h) { paraLeer(h.detalle) }
     val primera = detalle.lineSequence().firstOrNull { it.isNotBlank() } ?: ""
     val mal = listOf("no se pudo", "error", "falló", "no contesta").any { it in h.detalle.lowercase() }
+    // Con la letra grande del celular, la hora necesita más lugar (si no, se partía en dos renglones).
+    val columna = maxOf(56.dp, with(LocalDensity.current) { Letras.cifras.fontSize.toDp() } * 4.1f)
     Column(Modifier.fillMaxWidth().tocable { if (detalle.isNotEmpty()) abierto = !abierto }.padding(vertical = 10.dp)) {
         Row {
-            Text(h.hora, style = Letras.cifras, modifier = Modifier.width(56.dp).alignByBaseline())
+            Text(h.hora, style = Letras.cifras, maxLines = 1, softWrap = false, modifier = Modifier.width(columna).alignByBaseline())
             Text(paraLeer(h.titulo), style = Letras.cuerpo, modifier = Modifier.weight(1f).alignByBaseline())
         }
         AnimatedVisibility(!abierto && primera.isNotEmpty(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            Text(primera, style = Letras.detalle, color = if (mal) Colores.error else Colores.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 56.dp, top = 2.dp))
+            Text(primera, style = Letras.detalle, color = if (mal) Colores.error else Colores.texto2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = columna, top = 2.dp))
         }
         AnimatedVisibility(abierto, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            SelectionContainer { Text(detalle, style = Letras.detalle, modifier = Modifier.padding(start = 56.dp, top = 4.dp)) }
+            SelectionContainer { Text(detalle, style = Letras.detalle, modifier = Modifier.padding(start = columna, top = 4.dp)) }
         }
     }
 }

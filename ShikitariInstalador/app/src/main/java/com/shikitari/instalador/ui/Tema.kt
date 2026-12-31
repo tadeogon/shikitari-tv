@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -76,6 +77,9 @@ object Letras {
         Font(R.font.texto_semibold, FontWeight.SemiBold),
     )
 
+    /** Los renglones quedan de un largo parecido: sin esto, muchas explicaciones terminaban en una palabra suelta. */
+    private val PAREJO = LineBreak(LineBreak.Strategy.Balanced, LineBreak.Strictness.Normal, LineBreak.WordBreak.Default)
+
     private fun estilo(
         familia: FontFamily, tamano: TextUnit, alto: TextUnit, peso: FontWeight,
         color: Color = Colores.texto, entre: TextUnit = 0.sp,
@@ -83,6 +87,7 @@ object Letras {
         fontFamily = familia, fontSize = tamano, lineHeight = alto, fontWeight = peso, color = color, letterSpacing = entre,
         platformStyle = PlatformTextStyle(includeFontPadding = false),
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        lineBreak = PAREJO,
     )
 
     val numero = estilo(ancha, 58.sp, 62.sp, FontWeight.Light, entre = (-1.6).sp)
@@ -90,6 +95,8 @@ object Letras {
     val tele = estilo(ancha, 20.sp, 26.sp, FontWeight.Medium, entre = (-0.2).sp)
     val seccion = estilo(ancha, 16.sp, 22.sp, FontWeight.Medium)
     val cuerpo = estilo(normal, 16.sp, 22.sp, FontWeight.Normal)
+    /** Para leer de corrido (las respuestas de Claude): los renglones se llenan. */
+    val corrido = cuerpo.copy(lineBreak = LineBreak.Paragraph)
     val fuerte = estilo(normal, 16.sp, 22.sp, FontWeight.Medium)
     val boton = estilo(normal, 16.sp, 20.sp, FontWeight.SemiBold)
     val detalle = estilo(normal, 13.5.sp, 19.sp, FontWeight.Normal, Colores.texto2)

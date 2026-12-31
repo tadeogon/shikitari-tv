@@ -143,7 +143,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         private fun armar(ancho: Int, tamanos: FloatArray): StaticLayout {
             for (t in tamanos) {
                 letraTitulo.textSize = dp(t)
-                val s = StaticLayout(titulo, letraTitulo, ancho, Layout.Alignment.ALIGN_NORMAL, 1.04f, 0f, false)
+                val s = parrafo(titulo, letraTitulo, ancho, 1.04f)
                 if (s.lineCount <= 2 && (0 until s.lineCount).all { s.getLineWidth(it) <= ancho } && !cortaPalabras(s)) return s
             }
             letraTitulo.textSize = dp(tamanos.last())

@@ -89,11 +89,11 @@ fun PantallaClaude(app: EstadoApp, luz: Color, volver: () -> Unit) {
 private fun Mensaje(m: EstadoApp.Mensaje) {
     if (m.deClaude) {
         // Lo que contesta Claude va suelto, a todo el ancho: suele ser largo.
-        SelectionContainer { Text(m.texto, style = Letras.cuerpo) }
+        SelectionContainer { Text(m.texto, style = Letras.corrido) }
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Box(Modifier.widthIn(max = 290.dp).background(Colores.piezaAlta, RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)).padding(horizontal = 16.dp, vertical = 11.dp)) {
-                SelectionContainer { Text(m.texto, style = Letras.cuerpo) }
+                SelectionContainer { Text(m.texto, style = Letras.corrido) }
             }
         }
     }

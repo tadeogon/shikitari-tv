@@ -5,8 +5,11 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.util.TypedValue
 import android.os.Build
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -71,7 +74,11 @@ fun Context.texto(s: CharSequence?, tamano: Float, tipo: Letra.Tipo = Letra.Tipo
         includeFontPadding = false
         maxLines = renglones
         ellipsize = android.text.TextUtils.TruncateAt.END
-        if (renglones > 1) setLineSpacing(0f, 1.18f)
+        if (renglones > 1) {
+            setLineSpacing(0f, 1.18f)
+            // Renglones de un largo parecido: que no quede una palabra sola en el último.
+            if (Build.VERSION.SDK_INT >= 23) breakStrategy = Layout.BREAK_STRATEGY_BALANCED
+        }
         // Sin esto, un FrameLayout lo toma como «del ancho de la pantalla» y al cambiar el texto no lo vuelve a medir.
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
@@ -81,6 +88,12 @@ fun Context.icono(id: Int, lado: Int = 22, color: Int = Tono.TEXTO): ImageView =
     imageTintList = ColorStateList.valueOf(color)
     layoutParams = LinearLayout.LayoutParams(dp(lado), dp(lado))
 }
+
+/** Un párrafo con los renglones de un largo parecido, para que no quede una palabra sola en el último. */
+fun parrafo(t: CharSequence, p: TextPaint, ancho: Int, separacion: Float): StaticLayout =
+    if (Build.VERSION.SDK_INT >= 23) StaticLayout.Builder.obtain(t, 0, t.length, p, ancho).setLineSpacing(0f, separacion)
+        .setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).build()
+    else @Suppress("DEPRECATION") StaticLayout(t, p, ancho, Layout.Alignment.ALIGN_NORMAL, separacion, 0f, false)
 
 /** Una vista que es un solo dibujo: al desvanecerla, la tele no tiene que armarla aparte y después mezclarla. */
 fun View.deUnaCapa(): View = apply { if (Build.VERSION.SDK_INT >= 24) forceHasOverlappingRendering(false) }
