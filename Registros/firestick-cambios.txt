@@ -351,3 +351,10 @@ INSTALADA Shikitari Instalador 5.0.5 (versionCode 34) en el celular, 15:26 -> Su
 INSTALADA com.pachi.tv 2.0.6 (versionCode 63) en Chromecast 192.168.100.2, 15:26 -> Success (estaba la 2.0.5). Compilada con -m speed
 INSTALADA Shikitari TV 1.5 (versionCode 6) en Chromecast, 15:26 -> Success (estaba la 1.4)
 NOTA      servicios de accesibilidad iguales antes y después en las dos teles: solo el de Ziota
+PRUEBA    Chromecast, botón Inicio (2.0.6): Ziota adelante en 310, 67 y 68 ms; la pantalla de Google pintó 0 cuadros en las tres. Mantenido abre el panel de siempre y Atrás vuelve a Ziota
+PRUEBA    Fire Stick, botón Inicio (2.0.6): Ziota adelante en 377, 454 y 292 ms; la pantalla de Amazon pintó 1 cuadro
+PRUEBA    celular con el Chromecast quieto: la primera imagen aparece a 1 s de abrir la app (antes, recién cuando algo se movía)
+PRUEBA    Shikitari TV 1.5 abre en las dos teles sin cerrarse y no toca el botón Inicio
+FALLA     5.0.5 con el Fire Stick: al cerrar la app, en una de dos vueltas quedaron sin verse más de un minuto (15:29). El celular soltaba el enlace directo antes de avisarle a la tele
+INSTALADA com.pachi.tv 2.0.7 (versionCode 64) en Fire Stick, 15:40 -> Success (estaba la 2.0.6): suelta primero la tele y contesta
+INSTALADA Shikitari Instalador 5.0.6 (versionCode 35) en el celular, 15:40 -> Success (estaba la 5.0.5), lleva Ziota 2.0.7
