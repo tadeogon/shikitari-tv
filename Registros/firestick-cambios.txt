@@ -358,3 +358,9 @@ PRUEBA    Shikitari TV 1.5 abre en las dos teles sin cerrarse y no toca el botó
 FALLA     5.0.5 con el Fire Stick: al cerrar la app, en una de dos vueltas quedaron sin verse más de un minuto (15:29). El celular soltaba el enlace directo antes de avisarle a la tele
 INSTALADA com.pachi.tv 2.0.7 (versionCode 64) en Fire Stick, 15:40 -> Success (estaba la 2.0.6): suelta primero la tele y contesta
 INSTALADA Shikitari Instalador 5.0.6 (versionCode 35) en el celular, 15:40 -> Success (estaba la 5.0.5), lleva Ziota 2.0.7
+FALLA     5.0.6 y 2.0.7: el aviso de la tele tampoco llega cuando el enlace está armado (viaja por ese mismo enlace). Se sacó todo eso
+INSTALADA Shikitari Instalador 5.0.7 en el celular, y com.pachi.tv 2.0.8 en Fire Stick y Chromecast, 15:53 -> Success. La causa completa: unos 7 a 16 s después de cerrar la app el celular suelta el enlace y el Fire Stick no se entera
+INSTALADA com.pachi.tv 2.0.9 (versionCode 66) en Fire Stick, 16:02, y en Chromecast, 16:09 -> Success (estaba la 2.0.8). Servicios de accesibilidad iguales
+INSTALADA Shikitari Instalador 5.0.8 (versionCode 37) en el celular, 16:02 -> Success (estaba la 5.0.7), lleva Ziota 2.0.9, Solari 1.55 y Shikitari TV 1.5
+PRUEBA    cerrar la app y volver a abrirla con el Fire Stick a los 5, 12, 15, 30 y 60 s: primera imagen en 352, 539, 6581, 432 y 429 ms. El corte apareció en dos de las cinco y la tele lo arregló sola en 6 a 7 s
+PRUEBA    control con el Fire Stick: el toque llega en -2 a 4 ms (error de la medición: 52). Imagen: 60 cuadros contra 115 del mediodía, porque el video se cerró y reabrió a los 4 s. Sin cierres inesperados en ninguno
