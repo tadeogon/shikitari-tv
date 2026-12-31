@@ -13,7 +13,7 @@ Actualizado: 2026-11-23
 adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=1`).
 
 ## Proyectos
-- `PachiTV/` = Ziota (`com.pachi.tv`) y Solari (sabor `trabajo`, `com.pachi.tv.trabajo`).
+- `PachiTV/` = Ziota (`com.pachi.tv`, carpeta `src/pachi`) y Solari (`com.pachi.tv.trabajo`, carpeta `src/trabajo`). Desde Ziota 2.0 cada uno tiene sus pantallas.
 - `ShikitariInstalador/` = app del celular (`com.shikitari.instalador.nuevo`). Lleva Ziota/Solari adentro en `app/src/main/assets/`.
 - Compilar: `./gradlew.bat assembleRelease --console=plain -q` en cada proyecto. Ver `COMPILAR.md`.
 - Cada cambio en una TV se anota en `Registros/firestick-cambios.txt`.
@@ -28,6 +28,9 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 - Android 14 (Chromecast) y Fire OS no dejan que una app cierre otra: Apps abiertas lleva a "Forzar detención" en la información de la app.
 - El celular Samsung corta la red de la app 5 s después de salir de ella; la app reconecta rápido al volver.
 - Cuando el Fire Stick se despierta puede quedar en la pantalla de Amazon; Ziota aparece al mover el control.
+
+- Ziota 2.0 y el instalador 5.0 cambiaron todo el diseño (`docs/DISENO.md`). El celular le pide a Ziota los dibujos de las apps (`Puente.kt`) y le manda las teclas por un camino rápido (`Mando.kt`); si la tele tiene una Ziota vieja, usa lo de antes.
+- Después de instalar un launcher conviene `cmd package compile -m speed -f <paquete>`: anda fluido desde la primera vez (el instalador ya lo hace).
 
 ## Falta probar
 - Volumen de la tele Samsung por Wi-Fi.
