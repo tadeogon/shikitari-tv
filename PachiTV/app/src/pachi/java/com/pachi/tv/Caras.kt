@@ -1,0 +1,334 @@
+package com.pachi.tv
+
+import android.app.ActivityManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
+import java.io.File
+import java.util.concurrent.Executors
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** Cómo se ve una app: su logo suelto (o su símbolo y el nombre) y los colores que se prenden al elegirla. */
+class Cara(
+    val dibujo: Bitmap?,
+    /** true = es un símbolo chico: la ficha escribe el nombre abajo. */
+    val conNombre: Boolean,
+    val luz: Int,
+    val sombra: Int,
+)
+
+/**
+ * Los dibujos de las apps. Todas las fichas son del mismo material y solo cambia el logo, así que a cada app se le
+ * saca el suyo: los más conocidos vienen incluidos; de las demás se toma el banner y se le quita el fondo liso; y si no
+ * se puede, su símbolo con el nombre abajo.
+ *
+ * Sacar un logo cuesta, así que se guarda en el disco de la tele y la próxima vez se lee directo.
+ */
+object Caras {
+
+    private class Marca(val logo: Int, val luz: Long, val sombra: Long)
+
+    private val YOUTUBE = Marca(R.drawable.hero_youtube, 0xFF5C1417, 0xFF17090A)
+    private val PRIME = Marca(R.drawable.hero_prime, 0xFF1490F5, 0xFF07429B)
+    private val MAX = Marca(R.drawable.hero_hbomax, 0xFF35327E, 0xFF0B0A26)
+    private val PARAMOUNT = Marca(R.drawable.hero_paramount, 0xFF0B6BFF, 0xFF0232A0)
+    private val TWITCH = Marca(R.drawable.hero_twitch, 0xFF6C2FD0, 0xFF250B52)
+
+    private val marcas = mapOf(
+        "com.google.android.youtube.tv" to YOUTUBE, "com.amazon.firetv.youtube" to YOUTUBE,
+        "com.netflix.ninja" to Marca(R.drawable.hero_netflix, 0xFF6E0C13, 0xFF1C0406),
+        "com.wbd.stream" to MAX, "com.hbo.hbonow" to MAX,
+        "com.amazon.amazonvideo.livingroom" to PRIME, "com.amazon.avod" to PRIME, "com.amazon.firebat" to PRIME,
+        "com.apple.atve.androidtv.appletv" to Marca(R.drawable.hero_appletv, 0xFF55565C, 0xFF17171A),
+        "com.cbs.ca" to PARAMOUNT, "com.cbs.ott" to PARAMOUNT,
+        "tv.twitch.android.app" to TWITCH, "tv.twitch.android.viewer" to TWITCH,
+        "com.kick.mobile" to Marca(R.drawable.hero_kick, 0xFF1E5A12, 0xFF071A05),
+        "com.spotify.tv.android" to Marca(R.drawable.hero_spotify, 0xFF11602F, 0xFF041A0C),
+        "org.videolan.vlc" to Marca(R.drawable.hero_vlc, 0xFF7E3E08, 0xFF1F0F03),
+        "com.android.vending" to Marca(R.drawable.hero_play, 0xFF2D4650, 0xFF0C1418),
+        "com.google.android.youtube.tvmusic" to Marca(R.drawable.hero_ytmusic, 0xFF6B1013, 0xFF1A0506),
+    )
+
+    private val NEUTRA_LUZ = 0xFF43464E.toInt()
+    private val NEUTRA_SOMBRA = 0xFF131417.toInt()
+
+    /** Las que traen un banner feo o ilegible: van con símbolo y nombre. */
+    private val soloSimbolo = setOf(
+        "com.android.tv.settings", "com.amazon.tv.settings.v2", "ar.wolpuente", "com.apgsolutionsllc.APGSOLUTIONSLLC0007",
+        "de.blinkt.openvpn", "tv.mxlmovies.app", "com.limelight",
+    )
+
+    private val listas = HashMap<String, Cara>()
+    private val esperando = HashMap<String, MutableList<(Cara) -> Unit>>()
+    private val principal = Handler(Looper.getMainLooper())
+    private val hilo = Executors.newSingleThreadExecutor { r ->
+        Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "caras")
+    }
+
+    fun lista(pkg: String): Cara? = listas[pkg]
+
+    /** Da la cara de la app: en el momento si ya está, o un ratito después. */
+    fun pedir(c: Context, a: App, listo: (Cara) -> Unit) {
+        listas[a.pkg]?.let { return listo(it) }
+        val otros = esperando[a.pkg]
+        if (otros != null) {
+            otros.add(listo)
+            return
+        }
+        esperando[a.pkg] = mutableListOf(listo)
+        val app = c.applicationContext
+        hilo.execute {
+            val cara = try {
+                guardada(app, a) ?: sacar(app, a).also { guardar(app, a, it) }
+            } catch (e: Throwable) {
+                Cara(null, true, NEUTRA_LUZ, NEUTRA_SOMBRA)
+            }
+            val lista = Cara(cara.dibujo?.let { alinear(it) }, cara.conNombre, cara.luz, cara.sombra)
+            principal.post {
+                listas[a.pkg] = lista
+                esperando.remove(a.pkg)?.forEach { it(lista) }
+            }
+        }
+    }
+
+    fun olvidar(pkg: String) { listas.remove(pkg) }
+
+    fun soltar() = listas.clear()
+
+    /** Con mipmap se ve limpio también en las fichas chicas; en la placa de video no ocupa memoria dos veces. */
+    private fun alinear(b: Bitmap): Bitmap = Escena.enPlaca(b).apply { setHasMipMap(true) }
+
+    // ---------- Sacar el logo ----------
+
+    private const val CAJA_ANCHO = 400
+    private const val CAJA_ALTO = 225
+    private const val SIMBOLO = 144
+
+    private fun sacar(c: Context, a: App): Cara {
+        marcas[a.pkg]?.let { m ->
+            val o = BitmapFactory.Options().apply { inScaled = false; inSampleSize = if (chicaMemoria(c)) 2 else 1 }
+            return Cara(BitmapFactory.decodeResource(c.resources, m.logo, o), false, m.luz.toInt(), m.sombra.toInt())
+        }
+        val pm = c.packageManager
+        val componente = android.content.ComponentName(a.pkg, a.actividad)
+        if (a.pkg !in soloSimbolo) {
+            val banner = try { pm.getActivityBanner(componente) } catch (e: Exception) { null } ?: try { pm.getApplicationBanner(a.pkg) } catch (e: Exception) { null }
+            if (banner != null) recortar(banner)?.let { logo ->
+                val (luz, sombra) = coloresDe(banner)
+                return Cara(logo, false, luz, sombra)
+            }
+        }
+        val icono = try { pm.getActivityIcon(componente) } catch (e: Exception) { null } ?: try { pm.getApplicationIcon(a.pkg) } catch (e: Exception) { null }
+            ?: return Cara(null, true, NEUTRA_LUZ, NEUTRA_SOMBRA)
+        val (luz, sombra) = coloresDe(icono)
+        return Cara(simbolo(icono), true, luz, sombra)
+    }
+
+    private var pocaMemoria: Boolean? = null
+    fun chicaMemoria(c: Context): Boolean = pocaMemoria ?: run {
+        val am = c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        (am.isLowRamDevice || info.totalMem < 2_500L * 1024 * 1024).also { pocaMemoria = it }
+    }
+
+    /** El dibujo del ícono sin su cuadrado de fondo; si queda oscuro o es un ícono viejo, entero y con esquinas redondas. */
+    private fun simbolo(icono: Drawable): Bitmap {
+        val lado = SIMBOLO
+        if (Build.VERSION.SDK_INT >= 26 && icono is AdaptiveIconDrawable) {
+            icono.foreground?.let { frente ->
+                val b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
+                // La capa mide 108 y lo visible son los 72 del medio.
+                frente.setBounds(-lado / 4, -lado / 4, lado + lado / 4, lado + lado / 4)
+                frente.draw(Canvas(b))
+                if (seVe(b)) return b
+            }
+        }
+        val b = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
+        val lienzo = Canvas(b)
+        val entero = aBitmap(icono, lado, lado)
+        val esquinas = intArrayOf(entero.getPixel(3, 3), entero.getPixel(lado - 4, 3), entero.getPixel(3, lado - 4), entero.getPixel(lado - 4, lado - 4))
+        if (esquinas.all { Color.alpha(it) > 200 }) {
+            lienzo.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, lado.toFloat(), lado.toFloat()), lado * 0.24f, lado * 0.24f, Path.Direction.CW) })
+        }
+        lienzo.drawBitmap(entero, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+        return b
+    }
+
+    /** ¿Se distingue sobre una ficha oscura? */
+    private fun seVe(b: Bitmap): Boolean {
+        val px = IntArray(b.width * b.height)
+        b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        var luz = 0f
+        var peso = 0f
+        for (p in px) {
+            val a = Color.alpha(p) / 255f
+            luz += a * brillo(p)
+            peso += a
+        }
+        return peso > px.size * 0.03f && luz / peso > 0.34f
+    }
+
+    private fun brillo(p: Int) = (0.299f * Color.red(p) + 0.587f * Color.green(p) + 0.114f * Color.blue(p)) / 255f
+
+    /** El tono más vivo del dibujo (no el promedio: así YouTube da rojo y no gris). Sin color, gris neutro. */
+    private fun coloresDe(d: Drawable): Pair<Int, Int> {
+        val b = aBitmap(d, 40, 24)
+        val pesos = FloatArray(24)
+        val tonos = FloatArray(24)
+        val hsv = FloatArray(3)
+        for (y in 0 until b.height) for (x in 0 until b.width) {
+            val p = b.getPixel(x, y)
+            if (Color.alpha(p) < 128) continue
+            Color.colorToHSV(p, hsv)
+            if (hsv[1] < 0.35f || hsv[2] < 0.2f) continue
+            val i = (hsv[0] / 15f).toInt().coerceAtMost(23)
+            val peso = hsv[1] * hsv[2]
+            pesos[i] += peso
+            tonos[i] += hsv[0] * peso
+        }
+        val mejor = pesos.indices.maxByOrNull { pesos[it] } ?: 0
+        if (pesos[mejor] < 8f) return NEUTRA_LUZ to NEUTRA_SOMBRA
+        val tono = tonos[mejor] / pesos[mejor]
+        return Color.HSVToColor(floatArrayOf(tono, 0.82f, 0.5f)) to Color.HSVToColor(floatArrayOf(tono, 0.85f, 0.13f))
+    }
+
+    /**
+     * Saca el fondo liso que muchas apps traen pintado en su banner y deja el logo solo. Devuelve null si el fondo no es
+     * liso (una foto, un degradado) o si el logo es oscuro y no se vería sobre la ficha.
+     */
+    private fun recortar(d: Drawable): Bitmap? {
+        val ancho = CAJA_ANCHO
+        val alto = CAJA_ALTO
+        val px = IntArray(ancho * alto)
+        aBitmap(d, ancho, alto).also { it.getPixels(px, 0, ancho, 0, 0, ancho, alto); it.recycle() }
+        // El fondo es el color que más se repite en el borde.
+        val borde = IntArray(2 * (ancho + alto))
+        var n = 0
+        for (x in 0 until ancho) { borde[n++] = px[x]; borde[n++] = px[(alto - 1) * ancho + x] }
+        for (y in 0 until alto) { borde[n++] = px[y * ancho]; borde[n++] = px[y * ancho + ancho - 1] }
+        val transparente = borde.count { Color.alpha(it) < 128 } > borde.size * 0.8f
+        var fondo = 0
+        if (!transparente) {
+            val cuenta = HashMap<Int, Int>()
+            for (p in borde) if (Color.alpha(p) >= 128) cuenta[p and 0xE0E0E0] = (cuenta[p and 0xE0E0E0] ?: 0) + 1
+            val grupo = cuenta.maxByOrNull { it.value }?.key ?: return null
+            var r = 0L; var g = 0L; var b = 0L; var k = 0
+            for (p in borde) if (Color.alpha(p) >= 128 && (p and 0xE0E0E0) == grupo) {
+                r += Color.red(p); g += Color.green(p); b += Color.blue(p); k++
+            }
+            fondo = Color.rgb((r / k).toInt(), (g / k).toInt(), (b / k).toInt())
+            if (borde.count { Color.alpha(it) >= 128 && distancia(it, fondo) < 48 } < borde.size * 0.85f) return null
+        }
+        val fr = Color.red(fondo); val fg = Color.green(fondo); val fb = Color.blue(fondo)
+        var izq = ancho; var der = -1; var arriba = alto; var abajo = -1
+        var luz = 0.0
+        var peso = 0.0
+        for (y in 0 until alto) for (x in 0 until ancho) {
+            val i = y * ancho + x
+            val p = px[i]
+            var a = Color.alpha(p) / 255f
+            var r = Color.red(p); var g = Color.green(p); var b = Color.blue(p)
+            if (!transparente) {
+                // Cuanto más se parece al fondo, más transparente; en los bordes del logo se le quita el tinte del fondo.
+                val f = ((distancia(p, fondo) - 40) / 80f).coerceIn(0f, 1f)
+                if (f in 0.05f..0.999f) {
+                    r = ((r - (1 - f) * fr) / f).toInt().coerceIn(0, 255)
+                    g = ((g - (1 - f) * fg) / f).toInt().coerceIn(0, 255)
+                    b = ((b - (1 - f) * fb) / f).toInt().coerceIn(0, 255)
+                }
+                a *= f
+            }
+            px[i] = Color.argb((a * 255).toInt(), r, g, b)
+            if (a > 0.15f) {
+                if (x < izq) izq = x
+                if (x > der) der = x
+                if (y < arriba) arriba = y
+                if (y > abajo) abajo = y
+                luz += a * (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+                peso += a
+            }
+        }
+        if (der < 0 || peso < ancho * alto * 0.02) return null
+        if (luz / peso < 0.3) return null
+        val w = der - izq + 1
+        val h = abajo - arriba + 1
+        // El logo llena casi todo el banner: no era un logo sobre un fondo, era un dibujo entero.
+        if (w > ancho * 0.97f && h > alto * 0.9f) return null
+        return Bitmap.createBitmap(px, arriba * ancho + izq, ancho, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun distancia(a: Int, b: Int) =
+        abs(Color.red(a) - Color.red(b)) + abs(Color.green(a) - Color.green(b)) + abs(Color.blue(a) - Color.blue(b))
+
+    private fun aBitmap(d: Drawable, ancho: Int, alto: Int): Bitmap {
+        val b = Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888)
+        val copia = d.constantState?.newDrawable()?.mutate() ?: d
+        copia.setBounds(0, 0, ancho, alto)
+        copia.draw(Canvas(b))
+        return b
+    }
+
+    // ---------- Guardadas en el disco ----------
+
+    private fun carpeta(c: Context) = File(c.cacheDir, "caras").apply { mkdirs() }
+
+    /** El nombre del archivo lleva todo lo que hace falta: app, versión, si va con nombre y sus dos colores. */
+    private fun prefijo(a: App) = "${a.pkg}@${a.version}@$FORMATO@"
+
+    private fun guardada(c: Context, a: App): Cara? {
+        if (a.pkg in marcas) return null // vienen incluidas en Ziota
+        val f = carpeta(c).listFiles()?.find { it.name.startsWith(prefijo(a)) } ?: return null
+        val datos = f.name.removePrefix(prefijo(a)).removeSuffix(".png").split('_')
+        val b = BitmapFactory.decodeFile(f.path) ?: return null
+        return Cara(b, datos[0] == "s", datos[1].toLong(16).toInt(), datos[2].toLong(16).toInt())
+    }
+
+    private fun guardar(c: Context, a: App, cara: Cara) {
+        val b = cara.dibujo ?: return
+        if (a.pkg in marcas) return
+        carpeta(c).listFiles()?.filter { it.name.startsWith("${a.pkg}@") }?.forEach { it.delete() }
+        val f = File(carpeta(c), prefijo(a) + (if (cara.conNombre) "s" else "l") + "_%08x_%08x.png".format(cara.luz, cara.sombra))
+        try {
+            f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } catch (e: Exception) {
+            f.delete()
+        }
+    }
+
+    /**
+     * El dibujo guardado de una app y el nombre con el que viaja al celular (app, versión, tipo y colores). Si todavía no
+     * está, lo saca. Las marcas incluidas no hacen falta: el celular también las trae. Nunca en el hilo de la pantalla.
+     */
+    fun paraElCelular(c: Context, a: App): Pair<String, File>? {
+        if (a.pkg in marcas) return null
+        fun buscar() = carpeta(c).listFiles()?.find { it.name.startsWith(prefijo(a)) }
+        val f = hilo.submit<File?> { buscar() ?: run { guardar(c, a, sacar(c, a)); buscar() } }.get() ?: return null
+        return "${a.pkg}@${a.version}@${f.name.removePrefix(prefijo(a))}" to f
+    }
+
+    /** Subirlo cuando cambia la forma de sacar los logos: los guardados viejos dejan de servir. */
+    private const val FORMATO = 1
+
+    /**
+     * Medida de un logo según su superficie y no según su caja: así todos pesan lo mismo a la vista y uno alto
+     * (HBO Max) no queda enorme al lado de uno largo (Netflix).
+     */
+    fun medida(b: Bitmap, maxAncho: Float, maxAlto: Float, superficie: Float): Pair<Float, Float> {
+        val w = b.width.toFloat()
+        val h = b.height.toFloat()
+        val e = minOf(Math.sqrt((superficie / (w * h)).toDouble()).toFloat(), maxAncho / w, maxAlto / h)
+        return (w * e).roundToInt().toFloat() to (h * e).roundToInt().toFloat()
+    }
+}

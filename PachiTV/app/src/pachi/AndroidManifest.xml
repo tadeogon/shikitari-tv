@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lo que tiene solo Ziota (Solari no lo lleva). -->
+    <application>
+        <!-- Le pasa a la app del celular los nombres y dibujos de las apps. Solo contesta a la consola de adb. -->
+        <provider
+            android:name=".Puente"
+            android:authorities="com.pachi.tv.puente"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

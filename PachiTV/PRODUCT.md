@@ -23,14 +23,14 @@ A personal launcher tied to the owner's own setup: Wake-on-LAN for the home PCs 
 - Devices: Fire TV Stick (1920x1080 at 320 dpi, ~1.7 GB RAM, Fire OS, no system blur) and Chromecast with Google TV (Android 12+, has blur).
 - Fire TV blocks some system screens (Settings, Bluetooth, audio); Ziota opens Amazon's own screens there.
 - Permissions for reading notifications and closing apps are granted once over ADB.
-- Two flavors share code: Ziota (personal) and Solari (work). This redesign applies to Ziota only; Solari stays as it is.
+- Two flavors: Ziota (personal, `src/pachi`) and Solari (work, `src/trabajo`). They share only what is in `src/main`. The 2.0 design is Ziota only; Solari stays as it is. Look and reasons: `docs/DISENO.md`.
 
 ## Capabilities and Constraints
 
 - Kotlin, Android Views built in code (no XML layouts, no Compose). minSdk 22.
 - Existing: app rows by category, favorites/recents, hide/move apps, side menu, music island (MediaSession), weather (Open-Meteo), Prender PC (logic fixed in 1.36: do not touch), themes, remote buttons that open apps.
-- Planned (Notas/pedido-impeccable.md): Control Center with notifications, open-apps switcher, full-screen music after 10 s idle, settings that explain each option, daily recommendation.
-- Themes stay, but each theme becomes one accent color (no gradients).
+- Also: Control Center with notifications, open-apps switcher, full-screen music after 10 s idle, settings that explain each option, daily recommendation.
+- Three wallpapers (Prisma, Seda negra, Vino líquido). Each one lends its light to the line that marks the focus; everything else is neutral.
 - Must stay smooth on the Fire Stick: blur once, never animate what is still.
 
 ## Brand Commitments
