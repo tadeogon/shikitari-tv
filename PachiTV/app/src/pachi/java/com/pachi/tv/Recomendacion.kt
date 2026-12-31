@@ -80,7 +80,7 @@ object Recomendacion {
     fun cambiar(c: Context, cambio: (SharedPreferences.Editor) -> Unit) {
         val e = Apps.prefs(c).edit()
         cambio(e)
-        e.remove("reco_dia").remove("reco_json").putString("reco_estado", "").apply()
+        e.remove("reco_dia").remove("reco_json").remove("reco_vacia").putString("reco_estado", "").apply()
         cargada = null
     }
 
@@ -121,13 +121,15 @@ object Recomendacion {
     /** Busca la de hoy en otro hilo y avisa en el principal cuando termina, la haya encontrado o no. */
     fun buscar(c: Context, listo: () -> Unit) {
         if (buscando || !activa(c) || guardada(c) != null) return
+        // Hoy ya se buscó y ninguna encajó: no se bajan todas las listas de nuevo hasta mañana, o hasta que cambien los límites.
+        if (Apps.prefs(c).getString("reco_vacia", null) == hoy()) return
         buscando = true
         val app = c.applicationContext
         Thread({
             val p = Apps.prefs(app)
             try {
                 val s = elegir(app)
-                if (s == null) p.edit().putString("reco_estado", "Ninguna encaja").apply()
+                if (s == null) p.edit().putString("reco_estado", "Ninguna encaja").putString("reco_vacia", hoy()).apply()
                 else {
                     val apaisada = bajarImagen(app, s)
                     val g = s.optJSONArray("genres") ?: JSONArray()

@@ -127,7 +127,6 @@ class MainActivity : Activity() {
         if (arrancado && presentacion == null) {
             if (inicio.vacio && Apps.lista.isNotEmpty()) arrancar() else if (!inicio.vacio) inicio.armar()
             if (capas.isEmpty()) inicio.marcar(saltar = true)
-            buscarRecomendacion()
         }
         when (val c = capas.lastOrNull()) { is Centro -> c.refrescar(); is Ajustes -> c.refrescar(); else -> {} }
         alVolver?.let { alVolver = null; cerrarCapas(yaMismo = true); it() }
@@ -136,7 +135,8 @@ class MainActivity : Activity() {
             if (!arrancado) arrancar() else if (cambio) { inicio.armar(); if (capas.isEmpty()) inicio.marcar() }
         }
         Clima.guardado(this)?.let { inicio.ponerClima(it) }
-        Clima.actualizar(this) { inicio.ponerClima(it) }
+        traer()
+        espera.postDelayed(traerDeNuevo, 8000)
         musica.iniciar()
         esperarQuieto()
     }
@@ -146,6 +146,7 @@ class MainActivity : Activity() {
         try { unregisterReceiver(minutos) } catch (e: Exception) {}
         musica.detener()
         espera.removeCallbacks(quieto)
+        espera.removeCallbacks(traerDeNuevo)
         super.onPause()
     }
 
@@ -175,7 +176,18 @@ class MainActivity : Activity() {
     }
 
     private val minutos = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = inicio.actualizarHora()
+        override fun onReceive(c: Context, i: Intent) { inicio.actualizarHora(); traer() }
+    }
+
+    private val traerDeNuevo = Runnable { traer() }
+
+    /**
+     * Lo que viene de internet: el clima y la recomendación. Al despertar, la tele tarda unos segundos en tener Wi-Fi, y
+     * puede quedarse horas en el Inicio: por eso se prueba de nuevo a los 8 segundos y cada minuto. Si ya está, no hace nada.
+     */
+    private fun traer() {
+        Clima.actualizar(this) { inicio.ponerClima(it) }
+        if (arrancado && presentacion == null) buscarRecomendacion()
     }
 
     private val appsCambiaron = object : BroadcastReceiver() {

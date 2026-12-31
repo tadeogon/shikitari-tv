@@ -324,3 +324,10 @@ INSTALADA Shikitari Instalador 5.0 (versionCode 29) en el celular 192.168.100.74
 INSTALADA com.pachi.tv 2.0.4 (versionCode 61) en Fire Stick 192.168.100.71 -> Success (estaba la 2.0), con la tele en reposo. Servicio Inicio activo. Compilada con -m speed
 INSTALADA Shikitari Instalador 5.0.3 (versionCode 32) en el celular 192.168.100.74 -> Success (estaba la 5.0), lleva Ziota 2.0.4 y Solari 1.55. Compilada con -m speed
 CAMBIO    2.0.4: la tele pinta un tercio de lo que pintaba en cada cuadro, Bluetooth y volumen dicen la verdad, tapa de la música, fichas legibles y textos parejos. Falta medirla con la tele prendida
+
+== 2026-12-31: Chromecast con Google TV (sabrina, Android 14), 192.168.100.2
+CAMBIO    vinculado de nuevo con la PC (código que pasó Tade); el puerto cambia cada vez que se prende la depuración inalámbrica
+RESPALDO  Ziota 1.55 en C:\Users\Administrador\Proyectos\ziota-respaldo\ziota-chromecast-anterior.apk
+INSTALADA com.pachi.tv 2.0.4 (versionCode 61) -> Success (estaba la 1.55). Siguen favoritas y fondo. Compilada con -m speed
+PRUEBA    abrir desde cero: antes 2,05 y 1,32 s, después 0,48 y 0,41 s. Memoria: antes 113 MB, después 93 MB. Sin cierres inesperados
+PRUEBA    cuadros que llegaron tarde en la 2.0.4: Inicio 3 de 105, bajar y subir 1 de 90, Centro de Control 3 de 119, menú 4 de 83
