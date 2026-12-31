@@ -47,7 +47,7 @@ object Mando {
             println("no: $e")
             System.exit(1)
         }
-        println("listo")
+        println("listo $SOLTAR") // así el celular sabe que puede pedírselo: las Ziota de antes saludan con «listo» y nada más
         System.out.flush()
         celular = args.firstOrNull().orEmpty()
         val cuidador = if (celular.isEmpty()) null else { apagarAnteriores(); cuidarEnlace() }

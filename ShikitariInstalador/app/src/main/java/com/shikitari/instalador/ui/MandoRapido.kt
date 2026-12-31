@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * ayudante se da cuenta y lo destraba desde la tele (ver Mando.kt, en Ziota).
  */
 class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
-    private class Abierto(val tele: String, val canal: AdbStream, val salida: OutputStream)
+    private class Abierto(val tele: String, val canal: AdbStream, val salida: OutputStream, val sabeSoltar: Boolean)
 
     @Volatile private var abierto: Abierto? = null
     // Se abre por atrás: con la tele recién prendida tarda, y mientras tanto las teclas van por el comando común.
@@ -59,8 +59,9 @@ class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
         try {
             // trap: al cerrarse la conexión la tele mata lo que se abrió por ella, y Mando tiene algo que hacer después.
             val c = tv.abrirCanal("P=\$(pm path com.pachi.tv | head -n 1 | cut -d: -f2); [ -n \"\$P\" ] && trap '' HUP && CLASSPATH=\$P exec app_process /system/bin com.pachi.tv.Mando ${tv.miDireccion}")
-            if (contesta(c)) {
-                abierto = Abierto(ip, c, c.openOutputStream())
+            val saludo = saludo(c)
+            if (saludo != null) {
+                abierto = Abierto(ip, c, c.openOutputStream(), SOLTAR in saludo)
                 noAndaEn = ""
                 espera = 0
             } else {
@@ -76,23 +77,24 @@ class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
 
     private fun ahora() = System.nanoTime() / 1_000_000
 
-    /** El ayudante saluda con «listo» cuando puede recibir teclas. */
-    private fun contesta(c: AdbStream): Boolean {
+    /** El ayudante saluda con «listo» cuando puede recibir teclas, y desde Ziota 2.0.6 agrega que sabe [SOLTAR]. */
+    private fun saludo(c: AdbStream): String? {
         val tarea = Executors.newSingleThreadExecutor()
         return try {
-            tarea.submit<Boolean> {
+            tarea.submit<String?> {
                 val entrada = Canales.entrada(c)
                 val texto = StringBuilder()
                 val trozo = ByteArray(256)
-                while (texto.length < 2000 && !texto.contains("listo")) {
+                val renglon = Regex("listo[^\n]*\n")
+                while (texto.length < 2000 && !texto.contains(renglon)) {
                     val n = entrada.read(trozo)
                     if (n < 0) break
                     texto.append(String(trozo, 0, n))
                 }
-                texto.contains("listo")
+                renglon.find(texto)?.value
             }.get(12, TimeUnit.SECONDS)
         } catch (e: Exception) {
-            false
+            null
         } finally {
             tarea.shutdownNow()
         }
@@ -129,12 +131,13 @@ class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
     }
 
     private fun soltarEnlace(ip: String) {
+        val a = sirve(ip)?.takeIf { it.sabeSoltar } ?: return
         try {
             (contexto.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).setTdlsEnabled(InetAddress.getByName(ip), false)
+            escribir(a, SOLTAR)
         } catch (e: Exception) {
-            return // Si acá no se puede, allá tampoco: soltarlo de un solo lado es peor.
+            // Este celular no deja: queda como está, porque soltarlo de un solo lado es peor.
         }
-        sirve(ip)?.let { escribir(it, SOLTAR) }
     }
 
     fun cerrar() {
