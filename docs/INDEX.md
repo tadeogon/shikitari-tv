@@ -31,7 +31,7 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Movimiento.kt` | Resortes: todo lo que se mueve |
 | `Escena.kt`, `Fondo.kt` | El fondo (nítido y borroso) y los tres fondos con su luz |
 | `Estilo.kt` | Medidas, letras y colores |
-| `Reloj.kt`, `Logo.kt` | La hora grande y el logo TF de un trazo |
+| `Reloj.kt`, `Logo.kt` | La hora grande; el logo TF de un trazo y la mancha de luz (`Mancha`) que le da el resplandor en el protector y la presentación |
 | `Capa.kt`, `Columna.kt` | Base de los paneles y las listas de opciones |
 | `Menu.kt`, `Opciones.kt`, `Avisos.kt` | Menú de la izquierda, menú de una app (mantener OK), avisos cortos |
 | `Centro.kt` | Centro de Control: Wi-Fi, volumen, Prender PC, notificaciones, dormir |
