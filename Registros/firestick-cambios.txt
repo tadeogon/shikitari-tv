@@ -376,3 +376,9 @@ INSTALADA com.pachi.tv 2.0.10 (versionCode 67) en Chromecast 192.168.100.2, 19:3
 INSTALADA Shikitari Instalador 5.1.0 (versionCode 39) en el celular, 19:39 -> Success (estaba la 5.0.9), lleva Ziota 2.0.10, Solari 1.55 y Shikitari TV 1.5
 PRUEBA    las dos teles: siguen guardadas las dos computadoras, la voz dice «apagada» (faltan las claves) e «ip neigh» por adb funciona
 PENDIENTE en el Chromecast no se abrió Ziota en pantalla (estaba en reposo) y en el celular no se abrió la app nueva
+
+== 2026-12-31, 20:15: Ziota 2.0.11 e Instalador 5.1.1
+INSTALADA com.pachi.tv 2.0.11 (versionCode 68) en Fire Stick, 20:15 -> Success (estaba la 2.0.10). Compilada con -m speed
+PRUEBA    Fire Stick: el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada» y sin cierres inesperados. El servicio de accesibilidad figuró apagado apenas se instaló y al minuto estaba otra vez activado, sin tocarlo
+INSTALADA Shikitari Instalador 5.1.1 (versionCode 40) en el celular, 20:16 -> Success (estaba la 5.1.0), lleva Ziota 2.0.11, Solari 1.55 y Shikitari TV 1.5
+PENDIENTE Chromecast: sigue en Ziota 2.0.10, estaba reproduciendo Spotify y no se interrumpió. En el celular no se abrió la app nueva. No se probó apagar ninguna PC
