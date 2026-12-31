@@ -221,7 +221,8 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
         val fondo = max(0f, lienzo.alto + dp(Medida.MARGEN) - alturaPantalla())
         baja.meta = if (fila == 0) 0f else (r.arriba - dp(PINZA)).coerceIn(0f, fondo)
         isla.achicar(fila > 0)
-        casa.escena.velar(if (fila == 0) 0f else 1f)
+        // Con algo abierto encima, el fondo lo decide lo que está encima (al volver de otra app esto pasa por acá igual).
+        if (casa.arribaDeTodo(this)) casa.escena.velar(if (fila == 0) 0f else 1f)
         Motor.sumar(this)
     }
 
@@ -233,8 +234,9 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
         marcar()
     }
 
-    /** Manda la línea a lo elegido. */
+    /** Manda la línea a lo elegido, salvo que haya algo abierto encima: ahí la línea es de eso. */
     fun marcar(saltar: Boolean = false) {
+        if (!casa.arribaDeTodo(this)) return
         if (enIsla) {
             casa.linea.ir(isla.lugarFinal(), isla.radio, saltar)
             return
