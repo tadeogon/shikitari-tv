@@ -343,3 +343,11 @@ PRUEBA    Fire Stick, botón Inicio, después de reiniciarlo: Ziota adelante en 
 PRUEBA    Chromecast: menú 0 y 1 cuadros tarde de 43 y 45 (en la 2.0.4, 9 de 34). Botón Inicio: 268 a 356 ms (la primera vez 1159), con la pantalla de Google asomando entre 3 y 22 cuadros
 PRUEBA    celular: abre en 253 ms. Control con el Fire Stick: el toque llega en 0 a 2 ms (error de la medición: 40); imagen fluida, casi siempre a menos de 25 ms entre cuadros
 FALLA     14:15: el celular y el Fire Stick dejaron de verse (con los demás equipos andaban bien). Era un enlace directo de Wi-Fi (TDLS) trabado del lado del Fire. A las 14:26 se cortó desde el Fire con enableTdls(celular, false) y volvieron al instante
+
+== 2026-12-31, a la tarde: Ziota 2.0.6, Instalador 5.0.5 y Shikitari TV 1.5
+INSTALADA com.pachi.tv 2.0.6 (versionCode 63) en Fire Stick 192.168.100.71, 15:25 -> Success (estaba la 2.0.5). Compilada con -m speed
+INSTALADA Shikitari TV 1.5 (com.milauncher.tv, versionCode 6) en Fire Stick, 15:25 -> Success (estaba la 1.4)
+INSTALADA Shikitari Instalador 5.0.5 (versionCode 34) en el celular, 15:26 -> Success (estaba la 5.0.4), lleva Ziota 2.0.6, Solari 1.55 y Shikitari TV 1.5
+INSTALADA com.pachi.tv 2.0.6 (versionCode 63) en Chromecast 192.168.100.2, 15:26 -> Success (estaba la 2.0.5). Compilada con -m speed
+INSTALADA Shikitari TV 1.5 (versionCode 6) en Chromecast, 15:26 -> Success (estaba la 1.4)
+NOTA      servicios de accesibilidad iguales antes y después en las dos teles: solo el de Ziota

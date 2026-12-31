@@ -2,6 +2,7 @@ package com.shikitari.instalador.ui
 
 import android.content.Context
 import android.net.wifi.WifiManager
+import android.util.Log
 import com.shikitari.instalador.ConexionTv
 import io.github.muntashirakon.adb.AdbStream
 import io.github.muntashirakon.adb.Canales
@@ -78,21 +79,23 @@ class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
     private fun ahora() = System.nanoTime() / 1_000_000
 
     /** El ayudante saluda con «listo» cuando puede recibir teclas, y desde Ziota 2.0.6 agrega que sabe [SOLTAR]. */
-    private fun saludo(c: AdbStream): String? {
+    private fun saludo(c: AdbStream) = leer(c, Regex("listo[^\n]*\n"), 12_000)
+
+    /** Espera un renglón de la tele, como mucho [tope] milisegundos. */
+    private fun leer(c: AdbStream, renglon: Regex, tope: Long): String? {
         val tarea = Executors.newSingleThreadExecutor()
         return try {
             tarea.submit<String?> {
                 val entrada = Canales.entrada(c)
                 val texto = StringBuilder()
                 val trozo = ByteArray(256)
-                val renglon = Regex("listo[^\n]*\n")
-                while (texto.length < 2000 && !texto.contains(renglon)) {
+                while (texto.length < 20_000 && !texto.contains(renglon)) {
                     val n = entrada.read(trozo)
                     if (n < 0) break
                     texto.append(String(trozo, 0, n))
                 }
                 renglon.find(texto)?.value
-            }.get(12, TimeUnit.SECONDS)
+            }.get(tope, TimeUnit.MILLISECONDS)
         } catch (e: Exception) {
             null
         } finally {
@@ -130,13 +133,19 @@ class MandoRapido(private val tv: ConexionTv, private val contexto: Context) {
         alTerminar = try { hilo.schedule({ soltarEnlace(tele) }, CALMA, TimeUnit.MILLISECONDS) } catch (e: RejectedExecutionException) { null }
     }
 
+    /** Primero la tele, que contesta si pudo. Recién ahí el celular: si ella no puede, queda como está. */
     private fun soltarEnlace(ip: String) {
         val a = sirve(ip)?.takeIf { it.sabeSoltar } ?: return
+        val desde = ahora()
+        if (!escribir(a, SOLTAR)) return
+        val dijo = leer(a.canal, Regex("(soltado|no se pudo)[^\n]*\n"), 1500)
+        Log.i("Enlace", "La tele dijo: ${dijo?.trim() ?: "nada"}, en ${ahora() - desde} ms")
+        // Si no contestó pero el canal sigue abierto, lo que se cortó es el Wi-Fi: ella ya lo soltó.
+        if (if (dijo == null) a.canal.isClosed else "soltado" !in dijo) return
         try {
             (contexto.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).setTdlsEnabled(InetAddress.getByName(ip), false)
-            escribir(a, SOLTAR)
         } catch (e: Exception) {
-            // Este celular no deja: queda como está, porque soltarlo de un solo lado es peor.
+            // Este celular no deja.
         }
     }
 

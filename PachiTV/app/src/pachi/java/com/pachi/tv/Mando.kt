@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.Process
 import android.os.SystemClock
+import android.util.Log
 import android.view.InputDevice
 import android.view.InputEvent
 import android.view.KeyCharacterMap
@@ -28,6 +29,7 @@ import java.lang.reflect.Method
 object Mando {
     private const val LARGA = "larga:"
     private const val SOLTAR = "soltar"
+    private const val SOLTADO = "soltado"
     /** A cuántos milisegundos de la última noticia del celular se mira si todavía contesta. */
     private val MIRADAS = longArrayOf(80_000, 120_000, 200_000)
 
@@ -47,14 +49,13 @@ object Mando {
             println("no: $e")
             System.exit(1)
         }
-        println("listo $SOLTAR") // así el celular sabe que puede pedírselo: las Ziota de antes saludan con «listo» y nada más
-        System.out.flush()
+        avisar("listo $SOLTAR") // así el celular sabe que puede pedírselo: las Ziota de antes saludan con «listo» y nada más
         celular = args.firstOrNull().orEmpty()
         val cuidador = if (celular.isEmpty()) null else { apagarAnteriores(); cuidarEnlace() }
         try {
             System.`in`.bufferedReader().forEachLine {
                 oido = SystemClock.elapsedRealtime()
-                if (it.trim() == SOLTAR) soltarEnlace() else renglon(it.trim())
+                if (it.trim() == SOLTAR) avisar(if (soltarEnlace()) SOLTADO else "no se pudo") else renglon(it.trim())
             }
         } catch (e: Exception) {
             // Se cortó la conexión.
@@ -112,11 +113,19 @@ object Mando {
         true // Esta tele no tiene ping: mejor no tocar nada.
     }
 
+    private fun avisar(texto: String) {
+        println(texto)
+        System.out.flush()
+    }
+
     private fun soltarEnlace() = try {
         val wifi = sistema("wifi", "android.net.wifi.IWifiManager")
         wifi.javaClass.getMethod("enableTdls", String::class.java, Boolean::class.javaPrimitiveType).invoke(wifi, celular, false)
+        Log.i("Mando", "Enlace directo con $celular: suelto")
+        true
     } catch (e: Throwable) {
-        // Esta tele no lo tiene.
+        Log.w("Mando", "No se pudo soltar el enlace directo", e.cause ?: e)
+        false
     }
 
     private fun renglon(texto: String) {

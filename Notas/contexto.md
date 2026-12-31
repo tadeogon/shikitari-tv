@@ -5,9 +5,9 @@ Actualizado: 2026-12-31
 ## Equipos y versiones
 | Equipo | Dirección adb | Versión |
 |---|---|---|
-| Fire Stick | 192.168.100.71:5555 (la dirección cambia: antes .68) | Ziota 2.0.5, Shikitari TV 1.4 |
-| Chromecast (Android 14) | adb-23161HFDD5CD6T-GRh2rO._adb-tls-connect._tcp (192.168.100.2) | Ziota 2.0.5, Shikitari TV 1.4 (vinculado de nuevo el 31/12/2026; el puerto cambia, buscarlo con `adb mdns services`) |
-| Celular Samsung | adb-R5CY5520NLJ-WguLmn._adb-tls-connect._tcp (192.168.100.74, cambia) | App instalador 5.0.4 |
+| Fire Stick | 192.168.100.71:5555 (la dirección cambia: antes .68) | Ziota 2.0.6, Shikitari TV 1.5 |
+| Chromecast (Android 14) | adb-23161HFDD5CD6T-GRh2rO._adb-tls-connect._tcp (192.168.100.2) | Ziota 2.0.6, Shikitari TV 1.5 (vinculado de nuevo el 31/12/2026; el puerto cambia, buscarlo con `adb mdns services`) |
+| Celular Samsung | adb-R5CY5520NLJ-WguLmn._adb-tls-connect._tcp (192.168.100.74, cambia) | App instalador 5.0.5 |
 | Tele Samsung QN65Q6F | 192.168.100.67 (puertos 8001/8002) | volumen por Wi-Fi |
 
 adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=1`).
@@ -29,7 +29,7 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 - El celular Samsung corta la red de la app 5 s después de salir de ella; la app reconecta rápido al volver.
 - Cuando el Fire Stick se despierta puede quedar en la pantalla de Amazon; Ziota aparece al mover el control.
 - **El celular y el Fire Stick no se ven entre ellos, pero cada uno anda bien con el resto de la casa:** es el enlace directo de Wi-Fi (TDLS). Lo arma el celular mientras le llega la imagen de la tele, y al cerrar la app lo deja abierto más de un minuto: en ese rato se pierde entre el 20 y el 40 % de lo que se mandan. Una vez (31/12, 14:15) quedó trabado 11 minutos.
-  - Soltarlo desde un solo lado lo empeora (un minuto de corte total). Con la imagen andando se vuelve a armar en un segundo. Desde la 5.0.5 y la 2.0.6 lo sueltan los dos a la vez a los 2 segundos de terminar la imagen (`MandoRapido.kt` y `Mando.kt`).
+  - Soltarlo desde un solo lado lo empeora (un minuto de corte total). Con la imagen andando se vuelve a armar en un segundo. Desde la 5.0.6 y la 2.0.7 lo sueltan los dos: a los 2 segundos de terminar la imagen lo suelta la tele, contesta «soltado» y ahí lo suelta el celular (`Mando.kt` y `MandoRapido.kt`). En la 5.0.5 lo soltaba primero el celular y a veces el aviso no llegaba. Hay 5 segundos: después el celular le corta la red a la app.
   - Si queda trabado: esperar un minuto; si no vuelve, desenchufar el Fire Stick 10 segundos. Para mirarlo: `ProbarWifi` (en `ShikitariInstalador/app/src/debug/`) y `logcat | grep TDLS` en el Fire.
 - Lo que se abre en la tele con `shell:` se muere cuando se corta la conexión: para que siga hay que empezar con `trap '' HUP`.
 
