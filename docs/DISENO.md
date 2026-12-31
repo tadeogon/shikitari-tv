@@ -24,7 +24,10 @@ En la tele, nada más chico que 13. Sin rótulos en mayúsculas, sin puntos medi
 ## Movimiento
 - Resortes (`Movimiento.kt`): se pueden cambiar de rumbo a mitad de camino, porque el control manda flechas muy rápido.
 - Se mueve lo que responde a un botón. Quieta, Ziota no gasta nada.
-- El Fire Stick pone el límite: nada de borrosos en vivo, el fondo borroso se prepara una vez, las fichas no se vuelven a medir.
+- El Fire Stick y el Chromecast ponen el límite: nada de borrosos en vivo, y en cada cuadro la menor cantidad posible de
+  imágenes grandes encimadas. El fondo se desenfoca como una cámara, con pasos preparados de antes: se ve uno por cuadro.
+- El botón Inicio responde al soltarlo: Ziota sale antes de que se dibuje la pantalla de Google o de Amazon, y si ya está a
+  la vista vuelve arriba en el acto.
 - Con las animaciones apagadas en la tele o en el celular, todo cambia con fundidos cortos.
 
 ## Palabras

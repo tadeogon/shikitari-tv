@@ -10,3 +10,6 @@ Los APK no se suben (pesan mucho), así que en una PC nueva hay que compilarlos:
    - `ShikitariInstalador`  →  `gradlew assembleRelease`
 
 Los APK quedan en `app/build/outputs/apk/...` de cada proyecto.
+
+La lista de series de «Para hoy» viene hecha (`PachiTV/app/src/pachi/assets/series.bin`). Para sumar las nuevas, de vez en
+cuando y antes de compilar: `python PachiTV/series/armar.py` (baja los datos de TVmaze, unos minutos).
