@@ -91,6 +91,7 @@ Código: `MiLauncherTV/app/src/main/java/com/milauncher/tv/` (`MainActivity.kt`,
 |---|---|
 | `PachiTV/series/armar.py` | Arma `assets/series.bin`, las 8.500 series que se pueden recomendar. Correrlo antes de cada versión para sumar las nuevas |
 | `PachiTV/medir/cuadros.sh` | Mide en una tele de verdad cuántos cuadros llegan a tiempo y en qué se va cada uno (cómo usarlo, arriba en el archivo) |
+| `PachiTV/medir/inicio.sh` | Mide en una tele de verdad qué pasa al apretar Inicio: cuánto tarda en salir Ziota y si llega a verse la pantalla de la tele |
 | `Notas/contexto.md` | Equipos, direcciones adb, versiones, lo aprendido |
 | `Registros/firestick-cambios.txt` | Cambios hechos en cada tele (anotar acá) |
 | `Registros/firestick-limpieza.txt` | Limpieza del Fire Stick |
