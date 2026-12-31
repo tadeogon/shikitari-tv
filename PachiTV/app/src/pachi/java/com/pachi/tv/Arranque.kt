@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.view.View
+import kotlin.math.atan2
 
 /**
  * La presentación, una sola vez por encendido de la tele: la luz dibuja el logo de un trazo, el logo se va a su rincón
@@ -21,7 +22,7 @@ class Arranque(private val casa: MainActivity, private val alTerminar: () -> Uni
     private val pedazo = Path()
     private val medidor = PathMeasure()
     private val luz = trazo()
-    private val halo = trazo().apply { alpha = 40 }
+    private val mancha = Mancha(165f)
     private val blanco = trazo().apply { color = Tono.TEXTO }
     private val punta = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pos = FloatArray(2)
@@ -38,10 +39,7 @@ class Arranque(private val casa: MainActivity, private val alTerminar: () -> Uni
     init {
         camino.addPath(Logo.trazo())
         medidor.setPath(camino, false)
-        val brillo = SweepGradient(Logo.ANCHO / 2, Logo.ALTO / 2, Fondo.actual.luz, null)
-        luz.shader = brillo
-        halo.shader = brillo
-        halo.strokeWidth = 120f
+        luz.shader = SweepGradient(Logo.ANCHO / 2, Logo.ALTO / 2, Fondo.actual.luz, null)
         punta.shader = RadialGradient(0f, 0f, 150f, intArrayOf(0xFFFFFFFF.toInt(), conAlfa(Fondo.actual.acento, 0.55f), 0), floatArrayOf(0f, 0.22f, 1f), Shader.TileMode.CLAMP)
         casa.inicio.presentar(0f)
         Motor.sumar(this)
@@ -97,14 +95,13 @@ class Arranque(private val casa: MainActivity, private val alTerminar: () -> Uni
         if (a < 1f) {
             pedazo.rewind()
             medidor.getSegment(0f, largo * a, pedazo, true)
-            c.drawPath(pedazo, halo)
+            resplandor(c, largo * a, 1f)
             c.drawPath(pedazo, luz)
         } else {
             // Al irse a su rincón pierde los colores: ahí queda blanco y quieto.
-            halo.alpha = (40 * (1 - v)).toInt()
+            if (v < 1f) resplandor(c, largo, 1 - v)
             luz.alpha = (255 * (1 - v)).toInt()
             blanco.alpha = (230 * v).toInt()
-            c.drawPath(camino, halo)
             c.drawPath(camino, luz)
             c.drawPath(camino, blanco)
         }
@@ -115,6 +112,19 @@ class Arranque(private val casa: MainActivity, private val alTerminar: () -> Uni
             c.drawCircle(0f, 0f, 150f, punta)
         }
         c.restore()
+    }
+
+    /** La luz alrededor de lo que ya se dibujó, con el color que tiene el trazo en cada lugar. */
+    private fun resplandor(c: Canvas, hasta: Float, fuerza: Float) {
+        val colores = Fondo.actual.luz
+        var d = hasta
+        while (d >= 0f) {
+            medidor.getPosTan(d, pos, null)
+            val giro = (atan2(pos[1] - Logo.ALTO / 2, pos[0] - Logo.ANCHO / 2) / 6.2832f + 1f) % 1f * (colores.size - 1)
+            val i = giro.toInt().coerceAtMost(colores.size - 2)
+            mancha.poner(c, pos[0], pos[1], mezclar(colores[i], colores[i + 1], giro - i), 0.13f * fuerza)
+            d -= 60f
+        }
     }
 
     private companion object {

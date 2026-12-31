@@ -351,6 +351,10 @@ class MainActivity : Activity() {
                     fueLarga = false
                     apretar(true)
                     espera.postDelayed(mantenido, 480)
+                } else if (baja && e.isLongPress && okApretado && !fueLarga) {
+                    // El control ya avisa que es una apretada larga: no hay nada que esperar.
+                    espera.removeCallbacks(mantenido)
+                    mantenido.run()
                 } else if (!baja && okApretado) {
                     okApretado = false
                     espera.removeCallbacks(mantenido)

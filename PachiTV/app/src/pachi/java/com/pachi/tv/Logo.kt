@@ -1,12 +1,15 @@
 package com.pachi.tv
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
+import android.graphics.RectF
 import android.view.View
+import java.nio.ByteBuffer
 
 /** El logo TF. Es un solo trazo, y así se dibuja: de punta a punta, sin levantar el lápiz. */
 class Logo(contexto: Context, private val grosor: Float = 32f) : View(contexto) {
@@ -59,11 +62,42 @@ class Logo(contexto: Context, private val grosor: Float = 32f) : View(contexto) 
         const val ANCHO = 897f
         const val ALTO = 783f
 
-        /** El trazo del logo, en su medida original (897 × 783). */
+        /** Las esquinas del trazo, de punta a punta (x, y), en su medida original (897 × 783). */
+        val PUNTOS = floatArrayOf(
+            238f, 396f, 238f, 131f, 85f, 131f, 24f, 26f, 873f, 26f, 448f, 759f, 448f, 547f, 569f, 340f, 448f, 340f,
+            448f, 236f, 630f, 236f, 690f, 131f, 343f, 131f, 343f, 578f,
+        )
+
         fun trazo() = Path().apply {
-            moveTo(238f, 396f); lineTo(238f, 131f); lineTo(85f, 131f); lineTo(24f, 26f); lineTo(873f, 26f)
-            lineTo(448f, 759f); lineTo(448f, 547f); lineTo(569f, 340f); lineTo(448f, 340f); lineTo(448f, 236f)
-            lineTo(630f, 236f); lineTo(690f, 131f); lineTo(343f, 131f); lineTo(343f, 578f)
+            moveTo(PUNTOS[0], PUNTOS[1])
+            for (i in 2 until PUNTOS.size step 2) lineTo(PUNTOS[i], PUNTOS[i + 1])
         }
     }
+}
+
+/**
+ * Una mancha de luz ya difuminada. Varias seguidas sobre el trazo del logo hacen un resplandor suave, sin bordes, y para
+ * la tele es barato: es siempre la misma imagen chiquita.
+ */
+class Mancha(private val radio: Float) {
+    private val dibujo = Bitmap.createBitmap(LADO, LADO, Bitmap.Config.ALPHA_8).also { b ->
+        val puntos = ByteArray(LADO * LADO)
+        for (i in puntos.indices) {
+            val x = (i % LADO + 0.5f) / LADO * 2 - 1
+            val y = (i / LADO + 0.5f) / LADO * 2 - 1
+            val f = (1 - (x * x + y * y)).coerceAtLeast(0f)
+            puntos[i] = (f * f * f * 255).toInt().toByte()
+        }
+        b.copyPixelsFromBuffer(ByteBuffer.wrap(puntos))
+    }
+    private val lugar = RectF()
+    private val pincel = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    fun poner(c: Canvas, x: Float, y: Float, color: Int, fuerza: Float) {
+        pincel.color = conAlfa(color, fuerza)
+        lugar.set(x - radio, y - radio, x + radio, y + radio)
+        c.drawBitmap(dibujo, null, lugar, pincel)
+    }
+
+    private companion object { const val LADO = 64 }
 }
