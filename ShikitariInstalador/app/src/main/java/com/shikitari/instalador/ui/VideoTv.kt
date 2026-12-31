@@ -77,7 +77,8 @@ class VideoTv(
         }, "video-tv-salida")
         try {
             val formato = MediaFormat.createVideoFormat("video/avc", ANCHO, ALTO)
-            if (Build.VERSION.SDK_INT >= 30) formato.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+            // Los decodificadores viejos fallan si no conocen este pedido.
+            if (Build.VERSION.SDK_INT >= 30 && dec.name.startsWith("c2.")) formato.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
             dec.configure(formato, superficie, null, 0)
             dec.start()
             salida.start()
@@ -170,12 +171,17 @@ class VideoTv(
         if (i < 0) throw IOException("el decodificador no da abasto")
         val destino = dec.getInputBuffer(i) ?: throw IOException("sin lugar en el decodificador")
         destino.clear()
-        destino.put(b, desde, largo)
         val cabecera = if (b[desde + 2].toInt() == 1) desde + 3 else desde + 4
-        val tipo = b[cabecera].toInt() and 0x1f
         // 7 = SPS y 8 = PPS: la «receta» del video, que va antes de las imágenes.
+        val tipo = b[cabecera].toInt() and 0x1f
+        if (tipo == 7) {
+            destino.put(byteArrayOf(0, 0, 0, 1))
+            destino.put(RecetaVideo.sinEspera(b.copyOfRange(cabecera, desde + largo)))
+        } else {
+            destino.put(b, desde, largo)
+        }
         val marca = if (tipo == 7 || tipo == 8) MediaCodec.BUFFER_FLAG_CODEC_CONFIG else 0
-        dec.queueInputBuffer(i, 0, largo, System.nanoTime() / 1000, marca)
+        dec.queueInputBuffer(i, 0, destino.position(), System.nanoTime() / 1000, marca)
     }
 
     companion object {
