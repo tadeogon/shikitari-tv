@@ -86,7 +86,10 @@ class MainActivity : Activity() {
         presentar()
         if (Apps.lista.isNotEmpty()) arrancar()
         recibir(intent)
-        if (intent.getBooleanExtra(EXTRA_DESDE_HOME, false)) traidaPorInicio = SystemClock.uptimeMillis()
+        if (intent.getBooleanExtra(EXTRA_DESDE_HOME, false)) {
+            traidaPorInicio = SystemClock.uptimeMillis()
+            inicioAtendido = traidaPorInicio + 1500
+        }
     }
 
     private var arrancado = false
@@ -235,6 +238,7 @@ class MainActivity : Activity() {
 
     /** Se apretó Inicio con Ziota a la vista: responde en el acto, sin esperar a que el sistema abra su pantalla y vuelva. */
     private fun inicioApretado() {
+        if (presentacion != null) return // Todavía se está presentando: ya va a terminar en el Inicio.
         inicioAtendido = SystemClock.uptimeMillis() + 1500
         alVolver = null
         cerrarCapas()
@@ -249,7 +253,7 @@ class MainActivity : Activity() {
         // El Fire Stick avisa dos veces por cada Inicio, con unos 50 ms de diferencia: eso es una sola apretada.
         val ahora = SystemClock.uptimeMillis()
         traidaPorInicio = ahora
-        if (ahora < inicioAtendido) return
+        if (ahora < inicioAtendido || presentacion != null) return
         inicioAtendido = ahora + 400
         alVolver = null
         cerrarCapas(yaMismo = tapada)
