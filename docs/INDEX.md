@@ -41,6 +41,7 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Protector.kt`, `Dormir.kt`, `Arranque.kt`, `Despegue.kt` | Protector, temporizador, presentación al prender y salto al abrir una app |
 | `Apps.kt`, `Sistema.kt`, `Guardado.kt` | Lista de apps y su orden, datos de la tele, lo que se guarda |
 | `InicioService.kt` | Botón Inicio del control: trae a Ziota antes de que se vea la pantalla de Google o Amazon. También los botones remapeados |
+| `Apagar.kt` | Apagar una PC: le manda la orden por ntfy.sh al programita de WoL Puente (código de apagado) |
 | `Voz.kt` | «Ok Google, prendé la computadora»: escucha a Sinric Pro y llama a `Pcs.kt` |
 | `Puente.kt`, `Mando.kt` | Para el celular: nombres y dibujos de las apps, las teclas por el camino rápido, y destrabar el enlace directo de Wi-Fi con el celular |
 
@@ -77,7 +78,7 @@ Lleva los APK de Ziota/Solari adentro en `app/src/main/assets/`. Cómo se ve y p
 | `ui/PantallaOptimizar.kt`, `ui/AdaptadorPlan.kt`, `ui/PlanUi.kt` | Qué apagar en la tele: pantalla, motor y plan |
 | `ui/PantallaMas.kt` | Pestaña Más y la página de cada pantalla de inicio |
 | `ui/PantallaArchivos.kt`, `ui/EstadoArchivos.kt` | Archivos de la tele |
-| `MisPcs.kt`, `ui/EstadoPcs.kt`, `ui/PantallaPcs.kt` | Computadoras (lo que hacía WoL Puente): buscarlas, prenderlas y pasarlas a la tele |
+| `MisPcs.kt`, `Apagar.kt`, `ui/EstadoPcs.kt`, `ui/PantallaPcs.kt` | Computadoras (lo que hacía WoL Puente): buscarlas, prenderlas, apagarlas y pasarlas a la tele |
 | `ui/PantallaAgregar.kt`, `ui/PantallaBotones.kt`, `ui/PantallaClaude.kt`, `ui/PantallaHistorial.kt` | Agregar una tele, botones del control, Claude e historial |
 | `ui/Respaldo.kt` | Copia de seguridad de apps (APK) |
 | `ui/Tele.kt`, `ui/VideoTv.kt`, `ui/RecetaVideo.kt` | La imagen de la tele, el video en vivo, y que la primera imagen salga sin esperar a las siguientes |

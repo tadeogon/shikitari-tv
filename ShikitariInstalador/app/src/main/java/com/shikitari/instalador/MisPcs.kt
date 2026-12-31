@@ -17,9 +17,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Una computadora de la casa. [mac] va siempre como «AA:BB:CC:DD:EE:FF»; [ip] puede estar vacía. [voz] es su número en
- * Sinric Pro, si se prende hablándole a Google Home.
+ * Sinric Pro, si se maneja con la voz, y [codigo] el que hace falta para apagarla (ver [Apagar]).
  */
-data class Pc(val nombre: String, val mac: String, val ip: String, val voz: String = "")
+data class Pc(val nombre: String, val mac: String, val ip: String, val voz: String = "", val codigo: String = "")
 
 /**
  * Las computadoras de la casa: guardarlas, encontrarlas en el Wi-Fi y prenderlas (Wake on LAN). Es lo que hacía la app
@@ -42,14 +42,14 @@ object MisPcs {
         val arr = JSONArray(json)
         (0 until arr.length()).mapNotNull { i ->
             val o = arr.getJSONObject(i)
-            mac(o.optString("mac"))?.let { Pc(o.optString("name").ifBlank { "PC ${i + 1}" }, it, o.optString("ip").trim(), o.optString("voz")) }
+            mac(o.optString("mac"))?.let { Pc(o.optString("name").ifBlank { "PC ${i + 1}" }, it, o.optString("ip").trim(), o.optString("voz"), Apagar.codigo(o.optString("codigo")).orEmpty()) }
         }
     } catch (e: Exception) {
         null
     }
 
     fun escribir(lista: List<Pc>): String =
-        JSONArray().apply { lista.forEach { put(JSONObject().put("name", it.nombre).put("mac", it.mac).put("ip", it.ip).put("voz", it.voz)) } }.toString()
+        JSONArray().apply { lista.forEach { put(JSONObject().put("name", it.nombre).put("mac", it.mac).put("ip", it.ip).put("voz", it.voz).put("codigo", it.codigo)) } }.toString()
 
     // ---------- Las claves de Sinric Pro ----------
 

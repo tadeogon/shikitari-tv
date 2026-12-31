@@ -558,8 +558,9 @@ class MainActivity : Activity() {
             return
         }
         val estados = arrayOfNulls<Boolean>(pcs.size)
+        val codigos = Apagar.codigos(this)
         fun lista() = pcs.mapIndexed { i, pc ->
-            Opcion(pc.nombre, R.drawable.i_pc, when { pc.ip.isBlank() -> null; estados[i] == null -> "Mirando…"; estados[i] == true -> "Prendida"; else -> "Apagada" }) { prenderPc(pc, estados[i] == true) }
+            Opcion(pc.nombre, R.drawable.i_pc, when { pc.ip.isBlank() -> null; estados[i] == null -> "Mirando…"; estados[i] == true -> "Prendida"; else -> "Apagada" }) { if (estados[i] == true && pc.mac in codigos) menuPrendida(pc, codigos.getValue(pc.mac), ancla) else prenderPc(pc, estados[i] == true) }
         }
         val menu = Opciones(this, ancla, "Prender PC", lista())
         poner(menu)
@@ -569,6 +570,27 @@ class MainActivity : Activity() {
                 runOnUiThread { estados[i] = si; if (capas.lastOrNull() === menu) menu.actualizar(lista()) }
             }, "mirar-pc").start()
         }
+    }
+
+    private fun menuPrendida(pc: Pcs.Pc, codigo: String, ancla: RectF?) = poner(Opciones(this, ancla, pc.nombre, listOf(
+        // Primero la que no hace daño: así dos OK seguidos no apagan nada.
+        Opcion("Dejarla prendida", R.drawable.i_cerrar) { ordenarPc(pc, codigo, "cancel") },
+        Opcion("Apagar", R.drawable.i_pc, "En 30 segundos") { ordenarPc(pc, codigo, "shutdown") },
+    )))
+
+    private fun ordenarPc(pc: Pcs.Pc, codigo: String, orden: String) {
+        val apaga = orden == "shutdown"
+        avisos.decir(if (apaga) "Apagando ${pc.nombre}…" else "Cancelando…", R.drawable.i_pc)
+        Thread({
+            val r = Apagar.mandar(codigo, orden)
+            val (texto, icono) = when (r) {
+                Apagar.Respuesta.BIEN -> (if (apaga) "${pc.nombre} se apaga en 30 segundos" else "${pc.nombre} sigue prendida") to R.drawable.i_check
+                Apagar.Respuesta.MAL -> "${pc.nombre} no pudo hacerlo" to R.drawable.i_aviso
+                Apagar.Respuesta.CALLADA -> "${pc.nombre} no contesta" to R.drawable.i_aviso
+                Apagar.Respuesta.SIN_INTERNET -> "No se pudo mandar la orden. Revisá internet." to R.drawable.i_aviso
+            }
+            runOnUiThread { if (!isDestroyed) avisos.decir(texto, icono) }
+        }, "apagar-pc").start()
     }
 
     private fun prenderPc(pc: Pcs.Pc, yaPrendida: Boolean) {

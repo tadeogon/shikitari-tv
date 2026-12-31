@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.shikitari.instalador.AccionesTv
+import com.shikitari.instalador.Apagar
 import com.shikitari.instalador.ConexionTv
 import com.shikitari.instalador.MisPcs
 import com.shikitari.instalador.Pc
@@ -13,7 +14,7 @@ import java.util.concurrent.Executors
 /** Las computadoras: la lista del celular, si están prendidas, y pasarlas a la tele o traerlas de ahí. */
 class EstadoPcs(private val app: EstadoApp) {
 
-    enum class Como { MIRANDO, PRENDIDA, APAGADA, PRENDIENDO }
+    enum class Como { MIRANDO, PRENDIDA, APAGADA, PRENDIENDO, APAGANDO }
 
     var lista by mutableStateOf(MisPcs.cargar(app.contexto))
         private set
@@ -64,12 +65,57 @@ class EstadoPcs(private val app: EstadoApp) {
 
     private fun mirar(pc: Pc) {
         if (pc.ip.isBlank()) { como.remove(pc.mac); return }
-        if (como[pc.mac] == Como.PRENDIENDO) return
+        if (ocupada(pc)) return
         if (como[pc.mac] == null) como[pc.mac] = Como.MIRANDO
         atras {
             val si = MisPcs.prendida(pc.ip)
-            app.enUi { if (como[pc.mac] != Como.PRENDIENDO) como[pc.mac] = if (si) Como.PRENDIDA else Como.APAGADA }
+            app.enUi { if (!ocupada(pc)) como[pc.mac] = if (si) Como.PRENDIDA else Como.APAGADA }
         }
+    }
+
+    /** Está prendiéndose o apagándose: lo que se vea en el medio no cuenta. */
+    private fun ocupada(pc: Pc) = como[pc.mac].let { it == Como.PRENDIENDO || it == Como.APAGANDO }
+
+    fun apagar(pc: Pc) {
+        app.dialogos.confirmacion = ConfirmacionPedida(
+            "Apagar ${pc.nombre}", "Se apaga a los 30 segundos y cierra los programas: lo que no esté guardado se pierde. En ese rato podés cancelarlo.", "Apagar", peligro = true,
+        ) { si -> if (si) ordenarApagado(pc) }
+    }
+
+    private fun ordenarApagado(pc: Pc) {
+        app.cartel.trabajando("Apagando ${pc.nombre}")
+        atras {
+            val r = Apagar.mandar(pc.codigo, "shutdown")
+            app.enUi {
+                if (r == Apagar.Respuesta.BIEN) { como[pc.mac] = Como.APAGANDO; app.cartel.avisar(true, "${pc.nombre} se apaga en 30 segundos. Para frenarlo, tocá la cruz.") }
+                else app.cartel.avisar(false, explicar(r, pc))
+            }
+            if (r != Apagar.Respuesta.BIEN) return@atras
+            Thread.sleep(30_000)
+            // Ya no se puede cancelar. Se mira hasta que deja de contestar.
+            repeat(12) {
+                if (como[pc.mac] != Como.APAGANDO) return@atras
+                if (pc.ip.isBlank() || !MisPcs.prendida(pc.ip)) { app.enUi { if (pc.ip.isBlank()) como.remove(pc.mac) else como[pc.mac] = Como.APAGADA }; return@atras }
+                Thread.sleep(5000)
+            }
+            app.enUi { if (como[pc.mac] == Como.APAGANDO) { como[pc.mac] = Como.PRENDIDA; app.cartel.avisar(false, "${pc.nombre} sigue prendida.") } }
+        }
+    }
+
+    fun cancelarApagado(pc: Pc) {
+        app.cartel.trabajando("Cancelando")
+        atras {
+            val r = Apagar.mandar(pc.codigo, "cancel")
+            app.enUi {
+                if (r == Apagar.Respuesta.BIEN) { como.remove(pc.mac); mirar(pc); app.cartel.avisar(true, "${pc.nombre} no se apaga.") } else app.cartel.avisar(false, explicar(r, pc))
+            }
+        }
+    }
+
+    private fun explicar(r: Apagar.Respuesta, pc: Pc) = when (r) {
+        Apagar.Respuesta.SIN_INTERNET -> "No se pudo mandar la orden. Fijate que el celular tenga internet."
+        Apagar.Respuesta.MAL -> "${pc.nombre} recibió la orden pero no pudo hacerlo."
+        else -> "${pc.nombre} no contesta. Fijate que esté prendida y que el código de apagado sea el suyo."
     }
 
     /** La señal se manda siempre: si ya estaba prendida no le hace nada. */
@@ -156,13 +202,13 @@ class EstadoPcs(private val app: EstadoApp) {
         if (app.conectada?.ip != ip) return@ejecutar "Se perdió la conexión con esa tele. Probá de nuevo."
         val pedido = org.json.JSONObject().put("pcs", org.json.JSONArray(MisPcs.escribir(cuales))).put("clave", claves.first).put("secreto", claves.second)
         if ("respuesta=ok" in puente("pcs", pedido.toString())) return@ejecutar listo(cuales) + comoQuedoLaVoz(cuales)
-        // Una Ziota anterior a la 2.0.10, o Solari: solo saben recibir la lista, y abriéndose.
+        // Una Ziota anterior a la 2.0.10, o Solari: solo saben recibir la lista, y abriéndose. Los códigos no van por ahí.
         val instalados = app.tv.ejecutar("pm list packages com.pachi.tv").lines().map { it.trim().removePrefix("package:") }
         val conInicio = app.conInicio()
         val puestas = listOf(Launcher.ZIOTA to AccionesTv.PACHI, Launcher.SOLARI to AccionesTv.SOLARI).filter { it.second.paquete in instalados }
         val (_, modelo) = puestas.firstOrNull { it.first in conInicio } ?: puestas.firstOrNull()
             ?: return@ejecutar "Primero instalá Ziota o Solari en esta tele."
-        val r = app.tv.ejecutar("am start -n ${modelo.paquete}/com.pachi.tv.MainActivity --es pcs ${ConexionTv.comillas(MisPcs.escribir(cuales))} 2>&1")
+        val r = app.tv.ejecutar("am start -n ${modelo.paquete}/com.pachi.tv.MainActivity --es pcs ${ConexionTv.comillas(MisPcs.escribir(cuales.map { it.copy(voz = "", codigo = "") }))} 2>&1")
         if ("Error" in r || "Exception" in r) "No se pudo pasar la lista a ${modelo.nombre}: $r"
         else listo(cuales) + if (usaVoz(cuales)) "\nPrimero actualizá Ziota en la tele: esta todavía no sabe escuchar a Google Home." else ""
     }

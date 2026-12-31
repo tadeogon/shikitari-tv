@@ -24,7 +24,7 @@ import javax.net.ssl.SSLSocketFactory
 
 /**
  * «Ok Google, prendé la computadora». Google Home le avisa a Sinric Pro (sinric.pro) y Sinric Pro le avisa a esta tele, que
- * manda la señal de [Pcs.prender]. La tele se conecta para afuera y queda escuchando: no se abre nada en la casa.
+ * manda la señal de [Pcs.prender] (o, para apagarla, la orden de [Apagar]). La tele se conecta para afuera y queda escuchando: no se abre nada en la casa.
  *
  * Las claves y a qué computadora corresponde cada una llegan desde la app del celular (ver [Puente]). Sin claves, no hace nada.
  * Lo mantiene vivo [InicioService], así que hace falta que el botón Inicio de Ziota esté activado.
@@ -39,6 +39,7 @@ object Voz {
     internal var puerto = 443
     internal var segura = true
     internal var prender: (Pcs.Pc) -> Boolean = { Pcs.prender(it) }
+    @Volatile private var codigos: Map<String, String> = emptyMap()
 
     /** Lo que ve el celular: «apagada», «conectando», «conectada», «rechazada» (claves mal) o «sin internet». */
     @Volatile var estado = "apagada"
@@ -63,6 +64,7 @@ object Voz {
         val secreto = p.getString(SECRETO, "").orEmpty()
         val pcs = Pcs.porVoz(c)
         if (clave.isBlank() || secreto.isBlank() || pcs.isEmpty()) return
+        codigos = Apagar.codigos(c)
         estado = "conectando"
         val nuevo = Thread({ quedarse(c, clave, secreto, pcs) }, "voz").apply { isDaemon = true }
         hilo = nuevo // Antes de prenderlo: lo primero que hace es mirar si sigue siendo él.
@@ -209,6 +211,12 @@ object Voz {
         return Base64.encodeToString(m.doFinal(texto.toByteArray()), Base64.NO_WRAP)
     }
 
+    /** null si la PC aceptó. Google no espera mucho: si en 4 segundos no contestó, es que está apagada o sin internet. */
+    private fun apagar(pc: Pcs.Pc): String? {
+        val codigo = codigos[pc.mac] ?: return "Falta cargar su código de apagado"
+        return if (Apagar.mandar(codigo, "shutdown", 4_000) == Apagar.Respuesta.BIEN) null else "La computadora no contesta"
+    }
+
     /** Qué contestar, o null si no hay nada que contestar. Lo que no viene firmado con el secreto se ignora. */
     internal fun atender(texto: String, secreto: String, pcs: Map<String, Pcs.Pc>): String? {
         val pedido = try { JSONObject(texto) } catch (e: Exception) { return null }
@@ -226,17 +234,18 @@ object Voz {
         val estado = p.optJSONObject("value")?.optString("state").orEmpty()
         val error = when {
             pc == null -> "No es de esta tele"
-            p.optString("action") != "setPowerState" -> "Solo sirve para prender"
-            !estado.equals("On", ignoreCase = true) -> "Desde la tele solo se puede prender"
+            p.optString("action") != "setPowerState" -> "Solo sirve para prender y apagar"
+            estado.equals("Off", ignoreCase = true) -> apagar(pc)
+            !estado.equals("On", ignoreCase = true) -> "No se entiende el pedido"
             !(try { prender(pc) } catch (e: Exception) { false }) -> "No se pudo mandar la señal"
             else -> null
         }
-        Log.i("Ziota", "Voz: ${pc?.nombre ?: "?"} ${error ?: "prendiendo"}")
+        Log.i("Ziota", "Voz: ${pc?.nombre ?: "?"} ${error ?: estado}")
         val respuesta = JSONObject()
             .put("action", p.optString("action")).put("clientId", p.optString("clientId")).put("createdAt", System.currentTimeMillis() / 1000)
             .put("deviceId", p.optString("deviceId")).put("message", error ?: "OK").put("replyToken", p.optString("replyToken"))
             .put("scope", "device").put("success", error == null).put("type", "response")
-            .put("value", if (error == null) JSONObject().put("state", "On") else JSONObject()).toString()
+            .put("value", if (error == null) JSONObject().put("state", estado) else JSONObject()).toString()
         return "{\"header\":{\"payloadVersion\":2,\"signatureVersion\":1},\"payload\":$respuesta,\"signature\":{\"HMAC\":\"${firmar(respuesta, secreto)}\"}}"
     }
 }

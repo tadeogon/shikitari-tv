@@ -46,3 +46,4 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 - Camino: Google Home → Sinric Pro (cuenta gratis de Tade) → `Voz.kt` en Ziota → `Pcs.prender`. Las claves se cargan en el celular (Más, Computadoras, Google Home) y viajan a la tele con «Pasar a la tele».
 - Necesita el botón Inicio de Ziota activado: ese servicio la mantiene viva. Se ve cómo está con `content call --uri content://com.pachi.tv.puente --method voz`.
 - Falta medir en una tele de verdad: que el aviso llegue con la tele en reposo.
+- Apagar (Ziota 2.0.11, Instalador 5.1.1): `Apagar.kt` manda la orden por ntfy.sh al programita de WoL Puente que está en cada PC (carpeta `pc` de ese proyecto, `Instalar.cmd` como administrador). La clave es el código de apagado de cada PC: se carga en el celular y viaja a la tele. Windows avisa y se apaga a los 30 segundos.
