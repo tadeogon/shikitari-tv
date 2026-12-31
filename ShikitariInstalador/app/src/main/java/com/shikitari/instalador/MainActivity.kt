@@ -64,6 +64,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // La app ya pinta toda la pantalla: sin esto el celular la pintaba de negro dos veces por cuadro.
+        window.setBackgroundDrawable(null)
     }
 
     // Al volver a la app revisa enseguida si la tele sigue conectada (y reconecta sola si hace falta).
