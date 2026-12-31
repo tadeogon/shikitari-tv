@@ -1,113 +1,127 @@
 package com.shikitari.instalador.ui
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shikitari.instalador.R
 
-/** Colores (4.0, diseño de Sleek): negro puro, línea fina gris, texto claro y un solo acento, el ámbar. */
+/*
+ * El estilo de la app: «la luz de la tele».
+ *
+ * El celular es un cuarto a oscuras y lo único que lo ilumina es la imagen de la tele (Luz.kt). Por eso acá casi no
+ * hay colores: negro puro, dos grises y blanco. El color lo trae lo que se esté viendo, y aparece en un solo lugar
+ * a la vez: la línea de luz (Linea.kt), la misma del logo y de Ziota.
+ */
 object Colores {
     val fondo = Color(0xFF000000)
-    val superficie1 = Color(0xFF0B0C0D)   // fondo de lista baja
-    val superficie2 = Color(0xFF121314)   // hoja / tarjeta alta
-    val superficie3 = Color(0xFF1D1F21)
-    val texto = Color(0xFFF5F5F5)
-    val textoDim = Color(0xFF9A9DA1)
-    val textoDim2 = Color(0xFF7C8086)
-    val linea = Color(0xFF2B2D30)
-    val lineaFina = Color(0xFF2B2D30)
-    val acento = Color(0xFFFFB020)        // ámbar: solo lo elegido, lo prendido y el botón principal
-    val apagado = Color(0xFFC7C7CC)
-    val sobreAcento = Color(0xFF000000)
-    val pastillaApagada = Color(0xFFA1A1A6)
-    val error = Color(0xFFFF6961)
+    val texto = Color(0xFFF4F5F7)
+    /** Texto de apoyo. */
+    val texto2 = Color(0xFFA6A9B0)
+    /** Lo que menos importa; igual se lee sobre negro (5:1). */
+    val texto3 = Color(0xFF7D818A)
+    /** Teclas y piezas que se tocan. */
+    val pieza = Color(0xFF17181B)
+    val piezaAlta = Color(0xFF232529)
+    /** Hojas que suben desde abajo. */
+    val hoja = Color(0xFF111214)
+    val borde = Color(0x1AFFFFFF)
+    val error = Color(0xFFFF8073)
 }
 
 object Formas {
-    val hoja = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    val tarjeta = RoundedCornerShape(16.dp)
-    val barra = RoundedCornerShape(20.dp)
-    val campo = RoundedCornerShape(14.dp)
-    val boton = RoundedCornerShape(50)
-    val pastilla = RoundedCornerShape(50)
+    val hoja = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    val cartel = RoundedCornerShape(24.dp)
+    val campo = RoundedCornerShape(18.dp)
+    val ficha = RoundedCornerShape(14.dp)
+    val redonda = RoundedCornerShape(50)
 }
 
 object Espacio {
-    val borde = 20.dp          // margen lateral
-    val hueco = 16.dp          // entre bloques
-    val filaAlto = 60.dp
-    val filaPadH = 0.dp           // las filas van sueltas sobre el negro, sin caja
-    val toque = 48.dp          // mínimo tocable
-    val botonAlto = 50.dp
+    /** Margen de los costados. */
+    val borde = 20.dp
+    /** Lo mínimo que se puede tocar sin errarle. */
+    val toque = 48.dp
+    /** Alto del encabezado con el nombre de la tele. */
+    val encabezado = 60.dp
+    /** Alto de la barra de abajo, sin contar la zona de gestos. */
+    val pestanas = 66.dp
 }
 
-object Tiempos {
-    const val hojaMs = 440
-    const val pantallaMs = 260
-    const val filaMs = 180
-    const val cuentaMs = 700
-    const val pulsoMs = 90
-    const val reducidoMs = 150
-}
-
-/** Estilos de texto. Fuente del sistema. */
+/** Zalando Sans en dos anchos (licencia OFL). «Ancha» para lo que nombra y «Texto» para lo que se lee. */
 object Letras {
-    val titulo = TextStyle(
-        fontFamily = FontFamily.SansSerif, fontSize = 34.sp, fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.7).sp, lineHeight = 40.sp, color = Colores.texto,
+    private val ancha = FontFamily(
+        Font(R.font.ancha_light, FontWeight.Light),
+        Font(R.font.ancha_medium, FontWeight.Medium),
+        Font(R.font.ancha_semibold, FontWeight.SemiBold),
     )
-    val numero = TextStyle(
-        fontFamily = FontFamily.SansSerif, fontSize = 72.sp, fontWeight = FontWeight.Bold,
-        letterSpacing = (-2.2).sp, lineHeight = 76.sp, fontFeatureSettings = "tnum", color = Colores.texto,
+    private val normal = FontFamily(
+        Font(R.font.texto_regular, FontWeight.Normal),
+        Font(R.font.texto_medium, FontWeight.Medium),
+        Font(R.font.texto_semibold, FontWeight.SemiBold),
     )
-    val frase = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Colores.texto)
-    val cuerpo = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 16.sp, fontWeight = FontWeight.Normal, color = Colores.texto)
-    val paquete = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.5.sp, color = Colores.textoDim2)
-    // Sobre la imagen de fondo el 34 % no se lee: los textos chicos sueltos usan el 55 %.
-    val detalle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 13.sp, color = Colores.textoDim)
-    val seccion = TextStyle(
-        fontFamily = FontFamily.SansSerif, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-        letterSpacing = 0.72.sp, color = Colores.textoDim,
+
+    /** Los renglones quedan de un largo parecido: sin esto, muchas explicaciones terminaban en una palabra suelta. */
+    private val PAREJO = LineBreak(LineBreak.Strategy.Balanced, LineBreak.Strictness.Normal, LineBreak.WordBreak.Default)
+
+    private fun estilo(
+        familia: FontFamily, tamano: TextUnit, alto: TextUnit, peso: FontWeight,
+        color: Color = Colores.texto, entre: TextUnit = 0.sp,
+    ) = TextStyle(
+        fontFamily = familia, fontSize = tamano, lineHeight = alto, fontWeight = peso, color = color, letterSpacing = entre,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        lineBreak = PAREJO,
     )
-    val nota = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 12.5.sp, lineHeight = 18.75.sp, color = Colores.textoDim)
-    val tabular = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 13.sp, fontFeatureSettings = "tnum", color = Colores.textoDim)
+
+    val numero = estilo(ancha, 58.sp, 62.sp, FontWeight.Light, entre = (-1.6).sp)
+    val titulo = estilo(ancha, 26.sp, 32.sp, FontWeight.Medium, entre = (-0.4).sp)
+    val tele = estilo(ancha, 20.sp, 26.sp, FontWeight.Medium, entre = (-0.2).sp)
+    val seccion = estilo(ancha, 16.sp, 22.sp, FontWeight.Medium)
+    val cuerpo = estilo(normal, 16.sp, 22.sp, FontWeight.Normal)
+    /** Para leer de corrido (las respuestas de Claude): los renglones se llenan. */
+    val corrido = cuerpo.copy(lineBreak = LineBreak.Paragraph)
+    val fuerte = estilo(normal, 16.sp, 22.sp, FontWeight.Medium)
+    val boton = estilo(normal, 16.sp, 20.sp, FontWeight.SemiBold)
+    val detalle = estilo(normal, 13.5.sp, 19.sp, FontWeight.Normal, Colores.texto2)
+    val chica = estilo(normal, 12.sp, 16.sp, FontWeight.Medium, Colores.texto2)
+    val cifras = estilo(normal, 13.5.sp, 19.sp, FontWeight.Medium, Colores.texto2)
 }
 
-private val tipografia = Typography(
-    displayLarge = Letras.numero,
-    headlineLarge = Letras.titulo,
-    titleMedium = Letras.frase,
-    bodyLarge = Letras.cuerpo,
-    bodySmall = Letras.nota,
-    labelMedium = Letras.seccion,
-    labelSmall = Letras.paquete,
-)
-
-/** true cuando el sistema tiene las animaciones apagadas: entonces solo hay fundidos cortos. */
+/** true cuando el celular tiene las animaciones apagadas: entonces nada viaja, solo hay fundidos cortos. */
 val LocalReducido = staticCompositionLocalOf { false }
 
 @Composable
 fun TemaShikitari(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            background = Colores.fondo,
-            onBackground = Colores.texto,
-            surface = Colores.superficie1,
-            onSurface = Colores.texto,
-            primary = Colores.acento,
-            onPrimary = Colores.sobreAcento,
+            background = Colores.fondo, onBackground = Colores.texto,
+            surface = Colores.fondo, onSurface = Colores.texto,
+            primary = Colores.texto, onPrimary = Colores.fondo,
         ),
-        shapes = Shapes(small = Formas.campo, medium = Formas.tarjeta, large = Formas.hoja),
-        typography = tipografia,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides Colores.texto,
+            LocalTextStyle provides Letras.cuerpo,
+            // Lo tocado se hunde un poco (Piezas.kt) en vez de llenarse con la mancha gris de Android.
+            LocalIndication provides SinMancha,
+            content = content,
+        )
+    }
 }

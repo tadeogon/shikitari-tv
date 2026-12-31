@@ -2,6 +2,8 @@ package com.shikitari.instalador
 
 import android.content.Context
 import io.github.muntashirakon.adb.AbsAdbConnectionManager
+import io.github.muntashirakon.adb.AdbStream
+import io.github.muntashirakon.adb.Canales
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
@@ -34,7 +36,7 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
     init {
         api = 30 // Depuración inalámbrica con emparejamiento existe desde Android 11 (API 30)
         // Sin esto, si la TV no contesta el saludo, la librería espera PARA SIEMPRE
-        // (era el «Conectando…» que no terminaba nunca). 15 s da tiempo a aceptar el cartel en la TV.
+        // (era el «Conectando…» que no terminaba nunca). Al conectar se cambia por la paciencia pedida.
         setTimeout(15, TimeUnit.SECONDS)
         val archivoLlave = File(contexto.filesDir, "adb.key")
         val archivoCert = File(contexto.filesDir, "adb.crt")
@@ -113,13 +115,19 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
         }
     }
 
+    /** Abre un canal sin las esperas infinitas de la librería (ver [Canales]) y sin trabar a los demás. */
+    override fun openStream(destination: String): AdbStream {
+        val c = adbConnection?.takeIf { it.isConnected } ?: throw IOException("No hay ninguna tele conectada.")
+        return Canales.abrir(c, destination, 15_000)
+    }
+
     private fun correr(comando: String, segundos: Long): String {
         val tarea = Executors.newSingleThreadExecutor()
         try {
             return tarea.submit<String> {
                 val stream = openStream("shell:$comando")
                 try {
-                    leerTodo(stream.openInputStream())
+                    leerTodo(Canales.entrada(stream))
                 } finally {
                     cerrarSinError(stream)
                 }
@@ -141,7 +149,7 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
                 try {
                     val salida = ByteArrayOutputStream()
                     val buffer = ByteArray(64 * 1024)
-                    val entrada = stream.openInputStream()
+                    val entrada = Canales.entrada(stream)
                     try {
                         while (true) {
                             val n = entrada.read(buffer)
@@ -165,37 +173,13 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
      * Abre un canal que queda mandando datos sin parar (por ejemplo, el video de la pantalla).
      * Quien lo abre tiene que cerrarlo.
      */
-    fun abrirCanal(comando: String): io.github.muntashirakon.adb.AdbStream {
+    fun abrirCanal(comando: String): AdbStream {
         asegurarConexion()
-        // Con tope: si la conexión quedó colgada, abrir el canal podía esperar para siempre.
-        val tarea = Executors.newSingleThreadExecutor()
-        try {
-            return tarea.submit<io.github.muntashirakon.adb.AdbStream> { openStream("exec:$comando") }.get(10, TimeUnit.SECONDS)
-        } catch (e: java.util.concurrent.TimeoutException) {
-            alFallar?.invoke()
-            throw IOException("La TV no abrió el video.")
-        } finally {
-            tarea.shutdownNow()
-        }
+        return abrir("exec:$comando")
     }
 
-    /**
-     * Abre un canal con tope. La librería espera sin límite y, mientras espera, traba a todos los demás
-     * (hasta el «¿sigue conectada?»), así que un solo canal colgado dejaba la app en «Reconectando».
-     */
-    private fun abrir(servicio: String): io.github.muntashirakon.adb.AdbStream {
-        val tarea = Executors.newSingleThreadExecutor()
-        try {
-            return tarea.submit<io.github.muntashirakon.adb.AdbStream> { openStream(servicio) }.get(15, TimeUnit.SECONDS)
-        } catch (e: java.util.concurrent.ExecutionException) {
-            throw (e.cause as? Exception) ?: e
-        } catch (e: java.util.concurrent.TimeoutException) {
-            alFallar?.invoke()
-            throw IOException("La TV no contestó.")
-        } finally {
-            tarea.shutdownNow()
-        }
-    }
+    /** Abre un canal y, si la tele no contesta, avisa con [alFallar]. */
+    private fun abrir(servicio: String): AdbStream = vigilado { openStream(servicio) }
 
     /** Instala un APK enviándolo por la conexión (igual que "adb install"). */
     fun instalarApk(apk: ByteArray): String {
@@ -210,7 +194,7 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
                 i += n
             }
             salida.flush()
-            return leerTodo(stream.openInputStream()).trim()
+            return leerTodo(Canales.entrada(stream)).trim()
         } finally {
             cerrarSinError(stream)
         }
@@ -242,25 +226,46 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
         return salida.toString(Charsets.UTF_8.name())
     }
 
+    /** La dirección con la que la tele conectada ve a este celular. */
+    @Volatile var miDireccion = ""
+        private set
+
     private var ultimoHost: String? = null
     private var ultimoPuerto = 0
 
-    /** Conecta de nuevo aunque haya quedado abierta una conexión vieja, y recuerda a dónde para reconectar sola. */
+    /**
+     * Conecta de nuevo aunque haya quedado abierta una conexión vieja, y recuerda a dónde para reconectar sola.
+     * Espera 20 segundos como mucho, y la corta antes si deja de [valer] (se eligió otra tele). Si la tele no conoce este
+     * celular y está mostrando «¿Permitir depuración?», avisa con [alPedirPermiso] y le da [paraAceptar] segundos.
+     */
     @Synchronized
-    fun reconectar(host: String, puerto: Int): Boolean {
+    fun reconectar(host: String, puerto: Int, paraAceptar: Long = 20, valer: () -> Boolean = { true }, alPedirPermiso: () -> Unit = {}): Boolean {
         soltar()
         // 1) ¿Hay algo escuchando en esa IP y puerto? Si la TV está apagada o cambió de puerto,
         //    la librería se quedaba esperando minutos (o para siempre) y trababa todo lo demás.
         try {
-            java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, puerto), 3000) }
+            java.net.Socket().use {
+                it.connect(java.net.InetSocketAddress(host, puerto), 3000)
+                miDireccion = it.localAddress.hostAddress.orEmpty()
+            }
         } catch (e: Exception) {
             return false
         }
-        // 2) Conectar, pero con tope de 20 s pase lo que pase (si no, se suelta y se sigue).
+        // 2) Conectar, pero con tope pase lo que pase (si no, se suelta y se sigue).
+        setTimeout(maxOf(20, paraAceptar), TimeUnit.SECONDS)
         val tarea = Executors.newSingleThreadExecutor()
         val futuro = tarea.submit<Boolean> { connect(host, puerto) }
+        val desde = System.nanoTime()
+        var espera = false
         val ok = try {
-            futuro.get(20, TimeUnit.SECONDS)
+            var r: Boolean? = null
+            while (r == null) {
+                r = try { futuro.get(200, TimeUnit.MILLISECONDS) } catch (e: java.util.concurrent.TimeoutException) { null }
+                val van = (System.nanoTime() - desde) / 1_000_000_000.0
+                if (r == null && (van > (if (espera) paraAceptar else 20) || !valer())) throw IOException("no contestó a tiempo")
+                if (r == null && !espera && van > SALUDO && Canales.pidePermiso(this)) { espera = true; alPedirPermiso() }
+            }
+            r
         } catch (e: java.util.concurrent.ExecutionException) {
             throw (e.cause as? Exception) ?: e // por ejemplo «pairing is required»: se explica arriba
         } catch (e: Exception) {
@@ -277,18 +282,42 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
         return ok
     }
 
+    /** ¿Hay alguien del otro lado? Solo toca la puerta: no conecta ni corta nada. */
+    fun atiende(host: String, puerto: Int): Boolean = puerto > 0 && try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, puerto), 1500) }
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Golpea la puerta hasta que atiendan, [tope] milisegundos como mucho. Si la tele está pero ese puerto no, no insiste. */
+    fun esperarQueAtienda(host: String, puerto: Int, tope: Long, valer: () -> Boolean): Boolean {
+        val fin = System.nanoTime() + tope * 1_000_000
+        while (valer() && System.nanoTime() < fin) {
+            try {
+                java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, puerto), 1200) }
+                return true
+            } catch (e: java.net.ConnectException) {
+                if (e.message.orEmpty().contains("refused", true)) return false
+            } catch (e: IOException) {
+            }
+            Thread.sleep(300)
+        }
+        return false
+    }
+
     /** Conecta solo si hace falta: si otro pedido ya reconectó, usa esa conexión en vez de tirarla abajo. */
     @Synchronized
-    fun conectarSiHaceFalta(host: String, puerto: Int): Boolean =
-        if (isConnected && ultimoHost == host) true else reconectar(host, puerto)
+    fun conectarSiHaceFalta(host: String, puerto: Int, valer: () -> Boolean = { true }, alPedirPermiso: () -> Unit = {}): Boolean =
+        if (isConnected && ultimoHost == host) true else reconectar(host, puerto, valer = valer, alPedirPermiso = alPedirPermiso)
 
     /** Si la conexión se cortó (la TV entró en reposo, se cambió de app, etc.), vuelve a conectar sola. */
     @Synchronized
     private fun asegurarConexion() {
         if (isConnected) return
-        val host = ultimoHost ?: throw IOException("Primero tocá Conectar.")
+        val host = ultimoHost ?: throw IOException("Primero conectá una tele.")
         if (!reconectar(host, ultimoPuerto)) {
-            throw IOException("Se perdió la conexión con la TV.")
+            throw IOException("Se perdió la conexión con la tele.")
         }
     }
 
@@ -351,7 +380,7 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
                 progreso(total)
             }
             salida.flush()
-            return leerTodo(stream.openInputStream()).trim()
+            return leerTodo(Canales.entrada(stream)).trim()
         } finally {
             cerrarSinError(stream)
         }
@@ -362,7 +391,7 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
         asegurarConexion()
         val stream = abrir("exec:cat ${comillas(ruta)}")
         try {
-            val entrada = stream.openInputStream()
+            val entrada = Canales.entrada(stream)
             val buffer = ByteArray(64 * 1024)
             var total = 0L
             try {
@@ -383,6 +412,9 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
     }
 
     companion object {
+        /** Los segundos que tarda, de sobra, en saludar una tele que ya conoce este celular. */
+        private const val SALUDO = 1.2
+
         /** Pone una ruta entre comillas para la consola de la TV (por si tiene espacios, paréntesis, etc.). */
         fun comillas(texto: String) = "'" + texto.replace("'", "'\\''") + "'"
 

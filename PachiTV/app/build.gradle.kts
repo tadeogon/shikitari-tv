@@ -15,13 +15,16 @@ android {
         versionName = "1.55"
     }
 
-    // Dos versiones del mismo launcher: la tuya y la del trabajo.
-    // Comparten todo el código; solo cambian el nombre y el logo (carpeta src/trabajo/res).
+    // Dos launchers: Ziota (la casa) y Solari (el trabajo). Comparten lo de src/main (Prender PC, el botón Inicio,
+    // los botones del control, fondos y logos); las pantallas de cada uno están en src/pachi y src/trabajo.
     flavorDimensions += "marca"
     productFlavors {
         create("pachi") {
             dimension = "marca"
             applicationId = "com.pachi.tv"
+            versionCode = 66
+            versionName = "2.0.9"
+            proguardFile("reglas-pachi.pro")
         }
         create("trabajo") {
             dimension = "marca"
@@ -49,6 +52,6 @@ android {
 }
 
 dependencies {
-    // Para los códigos QR de la vitrina de Solari
-    implementation("com.google.zxing:core:3.5.3")
+    // Para los códigos QR de la vitrina de Solari (Ziota no la necesita)
+    "trabajoImplementation"("com.google.zxing:core:3.5.3")
 }

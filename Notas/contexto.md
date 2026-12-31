@@ -1,19 +1,19 @@
 # Contexto rápido (leer cuando haga falta, no entero cada vez)
 
-Actualizado: 2026-11-23
+Actualizado: 2026-12-31
 
 ## Equipos y versiones
 | Equipo | Dirección adb | Versión |
 |---|---|---|
-| Fire Stick | 192.168.100.68:5555 | Ziota 1.53 |
-| Chromecast (Android 14) | adb-23161HFDD5CD6T-GRh2rO._adb-tls-connect._tcp (192.168.100.2) | Ziota 1.53 |
-| Celular Samsung | adb-R5CY5520NLJ-WguLmn._adb-tls-connect._tcp (192.168.100.65) | App instalador 4.3 |
+| Fire Stick | 192.168.100.71:5555 (la dirección cambia: antes .68) | Ziota 2.0.9, Shikitari TV 1.5 |
+| Chromecast (Android 14) | adb-23161HFDD5CD6T-GRh2rO._adb-tls-connect._tcp (192.168.100.2) | Ziota 2.0.9, Shikitari TV 1.5 (vinculado de nuevo el 31/12/2026; el puerto cambia, buscarlo con `adb mdns services`) |
+| Celular Samsung | adb-R5CY5520NLJ-WguLmn._adb-tls-connect._tcp (192.168.100.74, cambia) | App instalador 5.0.9 |
 | Tele Samsung QN65Q6F | 192.168.100.67 (puertos 8001/8002) | volumen por Wi-Fi |
 
 adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=1`).
 
 ## Proyectos
-- `PachiTV/` = Ziota (`com.pachi.tv`) y Solari (sabor `trabajo`, `com.pachi.tv.trabajo`).
+- `PachiTV/` = Ziota (`com.pachi.tv`, carpeta `src/pachi`) y Solari (`com.pachi.tv.trabajo`, carpeta `src/trabajo`). Desde Ziota 2.0 cada uno tiene sus pantallas.
 - `ShikitariInstalador/` = app del celular (`com.shikitari.instalador.nuevo`). Lleva Ziota/Solari adentro en `app/src/main/assets/`.
 - Compilar: `./gradlew.bat assembleRelease --console=plain -q` en cada proyecto. Ver `COMPILAR.md`.
 - Cada cambio en una TV se anota en `Registros/firestick-cambios.txt`.
@@ -28,6 +28,15 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 - Android 14 (Chromecast) y Fire OS no dejan que una app cierre otra: Apps abiertas lleva a "Forzar detención" en la información de la app.
 - El celular Samsung corta la red de la app 5 s después de salir de ella; la app reconecta rápido al volver.
 - Cuando el Fire Stick se despierta puede quedar en la pantalla de Amazon; Ziota aparece al mover el control.
+- **El celular y el Fire Stick no se ven entre ellos, pero cada uno anda bien con el resto de la casa:** es el enlace directo de Wi-Fi (TDLS). Lo arma el celular mientras le llega la imagen de la tele. Unos 10 segundos después de cerrar la app (cuando no se mandan nada) lo suelta, y el Fire Stick no se entera: le sigue hablando por ahí. Sin arreglo duró 11 minutos (31/12, 14:15).
+  - Se arregla soltándolo también desde la tele, **después** que el celular: lo hace `Mando.kt` (Ziota 2.0.9) si a los 8 segundos sin noticias el celular no contesta ningún ping. Y la app insiste mientras no conecta (Instalador 5.0.8).
+  - No tratar de soltarlo al cerrar la app: se probó de tres maneras y las tres empeoran, porque el aviso viaja por ese mismo enlace y no llega.
+  - Al medirlo, no mandar pings seguidos: también son hablarse, y le estiran la vida al enlace. Mirar `logcat | grep TDLS` en los dos, en vivo (el registro del Fire pierde líneas).
+- **Desde la pantalla no se cierra un canal de la tele:** Android no deja usar la red desde ahí, la librería ya lo da por cerrado y nadie avisa. La tele seguía grabando su pantalla para nadie (hasta tres a la vez). Se cierra siempre desde otro hilo (`VideoTv.parar`, `MandoRapido.apagar`). El video escribe por qué se cierra: `logcat -s Video`.
+- Lo que se abre en la tele con `shell:` se muere cuando se corta la conexión: para que siga hay que empezar con `trap '' HUP`.
+
+- Ziota 2.0 y el instalador 5.0 cambiaron todo el diseño (`docs/DISENO.md`). El celular le pide a Ziota los dibujos de las apps (`Puente.kt`) y le manda las teclas por un camino rápido (`Mando.kt`); si la tele tiene una Ziota vieja, usa lo de antes.
+- Después de instalar un launcher conviene `cmd package compile -m speed -f <paquete>`: anda fluido desde la primera vez (el instalador ya lo hace).
 
 ## Falta probar
 - Volumen de la tele Samsung por Wi-Fi.

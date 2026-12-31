@@ -309,3 +309,62 @@ CAMBIO    al volver al Inicio ya no se vuelven a leer todas las apps ni a rearma
 PRUEBA    vuelta a Ziota (am start -W): antes 849 / 674 / 716 ms, después 134 / 126 / 90 ms (desde ES File Explorer; Ajustes de Amazon rebota solo a Ziota y no sirve para medir)
 INSTALADA com.pachi.tv 1.55 (versionCode 56) en Chromecast 192.168.100.2 -> Success, servicio Inicio activo (estaba la 1.53). Fondos Prisma, Seda negra y Vino liquido nuevos en mejor calidad (fotos verticales giradas, 1672x941)
 APKs/     Pachi-TV y Solari-TV 1.55 y Shikitari Instalador 4.4 (versionCode 28, lleva Ziota/Solari 1.55) compilados y copiados; falta instalar en celular y Fire Stick
+
+== 2026-12-04: la música del Fire Stick no aparecía en el celular Samsung
+NOTA      el Fire Stick ahora está en 192.168.100.71 (antes .68)
+PRENDIDA  com.amazon.cast.sink, com.amazon.whisperplay.service.install, com.amazon.whisperjoin.middleware.v2.np, com.amazon.awvflingreceiver, com.amazon.tv.matter, com.amazon.tv.mattercohost (pm enable; se habían apagado en la limpieza del 15/11)
+NOTA      el mismo día se volvió a poner com.samsung.android.wearable.media.sessions en el reloj (SM-R920), que había sacado optimize-watch-extreme.ps1
+
+== 2026-12-31: diseño nuevo de las dos apps (Ziota 2.0 e Instalador 5.0)
+RESPALDO  Ziota 1.54 e Instalador 4.4, con capturas y mediciones, en C:\Users\Administrador\Proyectos\ziota-respaldo
+INSTALADA com.pachi.tv 2.0 (versionCode 57) en Fire Stick 192.168.100.71 -> Success (estaba la 1.54). Siguen favoritas, fondo y servicio Inicio
+CAMBIO    cmd package compile -m speed -f com.pachi.tv (la deja compilada para que ande fluida desde la primera vez)
+PRUEBA    abrir desde cero: antes 1,38 s, después 0,37 s. Volver de otra app: antes 104 a 132 ms, después 72 a 81 ms. Memoria: antes 101 MB, después 81 MB. Cuadros lentos: antes 6,6 % (21 de 320), después 7,2 % (99 de 1374); percentil 99: antes 46 ms, después 22 ms
+INSTALADA Shikitari Instalador 5.0 (versionCode 29) en el celular 192.168.100.74 -> Success (estaba la 4.4), lleva Ziota 2.0.1 y Solari 1.55. Hubo que vincular de nuevo el celular con la PC
+INSTALADA com.pachi.tv 2.0.4 (versionCode 61) en Fire Stick 192.168.100.71 -> Success (estaba la 2.0), con la tele en reposo. Servicio Inicio activo. Compilada con -m speed
+INSTALADA Shikitari Instalador 5.0.3 (versionCode 32) en el celular 192.168.100.74 -> Success (estaba la 5.0), lleva Ziota 2.0.4 y Solari 1.55. Compilada con -m speed
+CAMBIO    2.0.4: la tele pinta un tercio de lo que pintaba en cada cuadro, Bluetooth y volumen dicen la verdad, tapa de la música, fichas legibles y textos parejos. Falta medirla con la tele prendida
+
+== 2026-12-31: Chromecast con Google TV (sabrina, Android 14), 192.168.100.2
+CAMBIO    vinculado de nuevo con la PC (código que pasó Tade); el puerto cambia cada vez que se prende la depuración inalámbrica
+RESPALDO  Ziota 1.55 en C:\Users\Administrador\Proyectos\ziota-respaldo\ziota-chromecast-anterior.apk
+INSTALADA com.pachi.tv 2.0.4 (versionCode 61) -> Success (estaba la 1.55). Siguen favoritas y fondo. Compilada con -m speed
+PRUEBA    abrir desde cero: antes 2,05 y 1,32 s, después 0,48 y 0,41 s. Memoria: antes 113 MB, después 93 MB. Sin cierres inesperados
+PRUEBA    cuadros que llegaron tarde en la 2.0.4: Inicio 3 de 105, bajar y subir 1 de 90, Centro de Control 3 de 119, menú 4 de 83
+
+== 2026-12-31, al mediodía: Ziota 2.0.5 e Instalador 5.0.4
+INSTALADA Shikitari TV 1.4 (com.milauncher.tv, el launcher de los gatos) en Fire Stick (02:55) y Chromecast (04:35): la puso Tade desde el celular. En el Fire Stick también quedó su protector de pantalla
+PERMISO   Fire Stick: pm grant com.pachi.tv android.permission.READ_LOGS (así Ziota se entera del botón Inicio antes de que se vea la pantalla de Amazon). Sigue dado después de reiniciar
+INSTALADA Shikitari Instalador 5.0.4 (versionCode 33) en el celular, 13:30 -> Success (estaba la 5.0.3), lleva Ziota 2.0.5 y Solari 1.55
+INSTALADA com.pachi.tv 2.0.5 (versionCode 62) en Fire Stick 192.168.100.71, 13:30 -> Success (estaba la 2.0.4)
+INSTALADA com.pachi.tv 2.0.5 (versionCode 62) en Chromecast 192.168.100.2, 13:51 -> Success (estaba la 2.0.4)
+CAMBIO    Fire Stick: el botón Inicio abre solo Ziota (lo eligió Tade). Se sacó el servicio de Inicio de Shikitari TV, que estaba prendido a la vez
+PRUEBA    Fire Stick, botón Inicio, después de reiniciarlo: Ziota adelante en 267 a 414 ms; de la pantalla de Amazon se pintan 1 o 2 cuadros y no se llega a ver
+PRUEBA    Chromecast: menú 0 y 1 cuadros tarde de 43 y 45 (en la 2.0.4, 9 de 34). Botón Inicio: 268 a 356 ms (la primera vez 1159), con la pantalla de Google asomando entre 3 y 22 cuadros
+PRUEBA    celular: abre en 253 ms. Control con el Fire Stick: el toque llega en 0 a 2 ms (error de la medición: 40); imagen fluida, casi siempre a menos de 25 ms entre cuadros
+FALLA     14:15: el celular y el Fire Stick dejaron de verse (con los demás equipos andaban bien). Era un enlace directo de Wi-Fi (TDLS) trabado del lado del Fire. A las 14:26 se cortó desde el Fire con enableTdls(celular, false) y volvieron al instante
+
+== 2026-12-31, a la tarde: Ziota 2.0.6, Instalador 5.0.5 y Shikitari TV 1.5
+INSTALADA com.pachi.tv 2.0.6 (versionCode 63) en Fire Stick 192.168.100.71, 15:25 -> Success (estaba la 2.0.5). Compilada con -m speed
+INSTALADA Shikitari TV 1.5 (com.milauncher.tv, versionCode 6) en Fire Stick, 15:25 -> Success (estaba la 1.4)
+INSTALADA Shikitari Instalador 5.0.5 (versionCode 34) en el celular, 15:26 -> Success (estaba la 5.0.4), lleva Ziota 2.0.6, Solari 1.55 y Shikitari TV 1.5
+INSTALADA com.pachi.tv 2.0.6 (versionCode 63) en Chromecast 192.168.100.2, 15:26 -> Success (estaba la 2.0.5). Compilada con -m speed
+INSTALADA Shikitari TV 1.5 (versionCode 6) en Chromecast, 15:26 -> Success (estaba la 1.4)
+NOTA      servicios de accesibilidad iguales antes y después en las dos teles: solo el de Ziota
+PRUEBA    Chromecast, botón Inicio (2.0.6): Ziota adelante en 310, 67 y 68 ms; la pantalla de Google pintó 0 cuadros en las tres. Mantenido abre el panel de siempre y Atrás vuelve a Ziota
+PRUEBA    Fire Stick, botón Inicio (2.0.6): Ziota adelante en 377, 454 y 292 ms; la pantalla de Amazon pintó 1 cuadro
+PRUEBA    celular con el Chromecast quieto: la primera imagen aparece a 1 s de abrir la app (antes, recién cuando algo se movía)
+PRUEBA    Shikitari TV 1.5 abre en las dos teles sin cerrarse y no toca el botón Inicio
+FALLA     5.0.5 con el Fire Stick: al cerrar la app, en una de dos vueltas quedaron sin verse más de un minuto (15:29). El celular soltaba el enlace directo antes de avisarle a la tele
+INSTALADA com.pachi.tv 2.0.7 (versionCode 64) en Fire Stick, 15:40 -> Success (estaba la 2.0.6): suelta primero la tele y contesta
+INSTALADA Shikitari Instalador 5.0.6 (versionCode 35) en el celular, 15:40 -> Success (estaba la 5.0.5), lleva Ziota 2.0.7
+FALLA     5.0.6 y 2.0.7: el aviso de la tele tampoco llega cuando el enlace está armado (viaja por ese mismo enlace). Se sacó todo eso
+INSTALADA Shikitari Instalador 5.0.7 en el celular, y com.pachi.tv 2.0.8 en Fire Stick y Chromecast, 15:53 -> Success. La causa completa: unos 7 a 16 s después de cerrar la app el celular suelta el enlace y el Fire Stick no se entera
+INSTALADA com.pachi.tv 2.0.9 (versionCode 66) en Fire Stick, 16:02, y en Chromecast, 16:09 -> Success (estaba la 2.0.8). Servicios de accesibilidad iguales
+INSTALADA Shikitari Instalador 5.0.8 (versionCode 37) en el celular, 16:02 -> Success (estaba la 5.0.7), lleva Ziota 2.0.9, Solari 1.55 y Shikitari TV 1.5
+PRUEBA    cerrar la app y volver a abrirla con el Fire Stick a los 5, 12, 15, 30 y 60 s: primera imagen en 352, 539, 6581, 432 y 429 ms. El corte apareció en dos de las cinco y la tele lo arregló sola en 6 a 7 s
+PRUEBA    control con el Fire Stick: el toque llega en -2 a 4 ms (error de la medición: 52). Imagen: 60 cuadros contra 115 del mediodía, porque el video se cerró y reabrió a los 4 s. Sin cierres inesperados en ninguno
+CORRIJO   el video de la prueba de las 16:08 no se cerró solo: lo cerró el guion de prueba (apretó Inicio)
+INSTALADA Shikitari Instalador 5.0.9 (versionCode 38) en el celular, 16:27 -> Success (estaba la 5.0.8). Las teles no cambian
+PRUEBA    salir de la app y volver tres veces con el Fire Stick: grabaciones de pantalla que quedan al salir, 0, 0 y 0 (antes se juntaban hasta 3)
+PRUEBA    control con el Fire Stick: toques en 0 a 9 ms (error 44). Imagen en vivo: 104 cuadros (60 con la 5.0.8), 3 separados por más de 33 ms. Sin cierres inesperados

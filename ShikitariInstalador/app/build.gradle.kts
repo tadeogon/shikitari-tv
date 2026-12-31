@@ -12,8 +12,8 @@ android {
         applicationId = "com.shikitari.instalador.nuevo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
-        versionName = "4.4"
+        versionCode = 38
+        versionName = "5.0.9"
     }
 
     buildTypes {
@@ -31,7 +31,7 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    // Solo la pantalla nueva de Optimizar (paquete ui/) usa Compose; el resto sigue con Views.
+    // Las pantallas (paquete ui/) están hechas con Compose.
     buildFeatures { compose = true }
 
     packaging {
@@ -53,13 +53,13 @@ val copiarLauncher by tasks.registering(Copy::class) {
     into("src/main/assets")
     rename { "shikitari-tv.apk" }
 }
-// Lo mismo con Pachi TV, el segundo launcher.
+// Lo mismo con Ziota, el launcher de la casa.
 val copiarPachi by tasks.registering(Copy::class) {
     from("../../PachiTV/app/build/outputs/apk/pachi/release/app-pachi-release.apk")
     into("src/main/assets")
     rename { "pachi-tv.apk" }
 }
-// Y Solari: el mismo launcher con la marca del trabajo.
+// Y Solari, el del trabajo.
 val copiarSolari by tasks.registering(Copy::class) {
     from("../../PachiTV/app/build/outputs/apk/trabajo/release/app-trabajo-release.apk")
     into("src/main/assets")
@@ -75,7 +75,7 @@ dependencies {
     implementation("org.bouncycastle:bcpkix-jdk15to18:1.81")
     // SDK oficial de Claude (Anthropic)
     implementation("com.anthropic:anthropic-java:2.34.0")
-    // Interfaz «F» de Optimizar (paquete ui/)
+    // Pantallas (paquete ui/)
     val composeBom = platform("androidx.compose:compose-bom:2025.01.00")
     implementation(composeBom)
     implementation("androidx.compose.material3:material3")

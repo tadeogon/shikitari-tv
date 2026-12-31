@@ -1,6 +1,5 @@
 package com.shikitari.instalador
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -9,34 +8,47 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Bundle
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.shikitari.instalador.ui.Boton
+import com.shikitari.instalador.ui.Colores
+import com.shikitari.instalador.ui.Espacio
+import com.shikitari.instalador.ui.Letras
+import com.shikitari.instalador.ui.MarcoPagina
+import com.shikitari.instalador.ui.TemaShikitari
 import java.io.File
 
 /**
- * Editor de encuadre: muestra la foto con un recuadro de la misma forma que la portada de la TV.
+ * Editor de encuadre: muestra la foto con un recuadro de la misma forma que la portada de la tele.
  * Se arrastra con un dedo y se acerca o aleja pellizcando; al confirmar, se recorta exactamente lo del recuadro.
  */
-class RecorteActivity : Activity() {
-
-    private lateinit var editor: EditorRecorte
+class RecorteActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         val uri = intent.data ?: return finish()
         val foto = try {
             leerFoto(this, uri)
@@ -46,69 +58,39 @@ class RecorteActivity : Activity() {
             setResult(RESULT_CANCELED)
             return finish()
         }
-
-        editor = EditorRecorte(this, foto)
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
-            fitsSystemWindows = true
-        }
-        col.addView(TextView(this).apply {
-            text = "Mové la foto con un dedo y pellizcá para acercar.\nLo que queda adentro del recuadro es lo que se ve en la TV."
-            setTextColor(0x8CEBEBF5.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            gravity = Gravity.CENTER
-            setPadding(dp(16), dp(24), dp(16), dp(8))
-        })
-        col.addView(editor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        val botones = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(16), dp(8), dp(16), dp(24))
-        }
-        botones.addView(boton("Cancelar", false) {
+        val cancelar = {
             setResult(RESULT_CANCELED)
             finish()
-        }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = dp(8) })
-        botones.addView(boton("Mandar a la TV", true) {
-            val recorte = editor.recortar()
-            val archivo = File(cacheDir, "portada_recortada.jpg")
-            archivo.outputStream().use { recorte.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-            setResult(RESULT_OK, Intent().putExtra(EXTRA_RUTA, archivo.path))
-            finish()
-        }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(8) })
-        col.addView(botones)
-        setContentView(col)
-    }
-
-    /** Mismo estilo que el resto de la app: el principal blanco, el otro de vidrio. */
-    private fun boton(texto: String, principal: Boolean, accion: () -> Unit) = Button(this).apply {
-        text = texto
-        isAllCaps = false
-        stateListAnimator = null
-        setTextColor(if (principal) Color.BLACK else Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        background = GradientDrawable().apply {
-            if (principal) {
-                orientation = GradientDrawable.Orientation.TOP_BOTTOM
-                colors = intArrayOf(0xF7FFFFFF.toInt(), 0xD6FFFFFF.toInt())
-            } else {
-                setColor(0x1FFFFFFF)
-                setStroke(dp(1), 0x1FFFFFFF)
-            }
-            cornerRadius = dp(14).toFloat()
         }
-        setOnClickListener { accion() }
+        setContent {
+            TemaShikitari {
+                val editor = remember { EditorRecorte(this, foto) }
+                Box(Modifier.fillMaxSize().background(Colores.fondo)) {
+                    MarcoPagina("Portada", true, cancelar, pie = { Boton("Mandar a la tele", { mandar(editor.recortar()) }) }) {
+                        Column(Modifier.fillMaxSize()) {
+                            AndroidView({ editor }, Modifier.weight(1f).fillMaxWidth())
+                            Text(
+                                "Mové la foto con un dedo y separá dos para acercarla. En la tele se ve lo que queda adentro del recuadro.",
+                                style = Letras.detalle, modifier = Modifier.padding(horizontal = Espacio.borde, vertical = 12.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    private fun dp(valor: Int): Int =
-        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, valor.toFloat(), resources.displayMetrics).toInt()
+    private fun mandar(recorte: Bitmap) {
+        val archivo = File(cacheDir, "portada_recortada.jpg")
+        archivo.outputStream().use { recorte.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        setResult(RESULT_OK, Intent().putExtra(EXTRA_RUTA, archivo.path))
+        finish()
+    }
 
     companion object {
         const val EXTRA_RUTA = "ruta"
 
-        /** Forma de la portada en la TV: ancho dividido alto (1792 × 580 píxeles). */
+        /** Forma de la portada en la tele: ancho dividido alto (1792 × 580 píxeles). */
         const val PROPORCION = 1792f / 580f
 
         /** Lee la foto achicada (máximo ~2500 px) y enderezada según la cámara (EXIF). */
@@ -146,11 +128,15 @@ class EditorRecorte(contexto: Context, private val foto: Bitmap) : View(contexto
     private var ultimoY = 0f
 
     private val pintura = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val sombra = Paint().apply { color = 0xAA000000.toInt() }
+    private val sombra = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xB8000000.toInt() }
+    private val afuera = Path()
+    private val radio = resources.displayMetrics.density * 14
+    /** Las guías solo se ven mientras se mueve. */
+    private var moviendo = 0f
     private val borde = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         style = Paint.Style.STROKE
-        strokeWidth = resources.displayMetrics.density * 2
+        strokeWidth = resources.displayMetrics.density * 1.5f
     }
     private val guias = Paint().apply {
         color = 0x66FFFFFF
@@ -181,6 +167,10 @@ class EditorRecorte(contexto: Context, private val foto: Bitmap) : View(contexto
         }
         marco.set((w - ancho) / 2, (h - alto) / 2, (w + ancho) / 2, (h + alto) / 2)
         // Al empezar, la foto cubre justo el recuadro y queda centrada.
+        afuera.reset()
+        afuera.fillType = Path.FillType.EVEN_ODD
+        afuera.addRect(0f, 0f, w.toFloat(), h.toFloat(), Path.Direction.CW)
+        afuera.addRoundRect(marco, radio, radio, Path.Direction.CW)
         escalaMinima = maxOf(marco.width() / foto.width, marco.height() / foto.height)
         escala = escalaMinima
         x0 = marco.centerX() - foto.width * escala / 2
@@ -195,6 +185,8 @@ class EditorRecorte(contexto: Context, private val foto: Bitmap) : View(contexto
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         pellizco.onTouchEvent(e)
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) guiar(1f)
+        if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) guiar(0f)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_UP -> {
                 val i = if (e.actionMasked == MotionEvent.ACTION_POINTER_UP && e.actionIndex == 0) 1 else 0
@@ -213,21 +205,26 @@ class EditorRecorte(contexto: Context, private val foto: Bitmap) : View(contexto
         return true
     }
 
+    private fun guiar(hasta: Float) {
+        android.animation.ValueAnimator.ofFloat(moviendo, hasta).setDuration(160).apply {
+            addUpdateListener { moviendo = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         canvas.drawBitmap(foto, Matrix().apply { setScale(escala, escala); postTranslate(x0, y0) }, pintura)
         // Oscurece lo que queda afuera del recuadro.
-        canvas.drawRect(0f, 0f, width.toFloat(), marco.top, sombra)
-        canvas.drawRect(0f, marco.bottom, width.toFloat(), height.toFloat(), sombra)
-        canvas.drawRect(0f, marco.top, marco.left, marco.bottom, sombra)
-        canvas.drawRect(marco.right, marco.top, width.toFloat(), marco.bottom, sombra)
+        canvas.drawPath(afuera, sombra)
         // Guías en tercios para centrar mejor.
-        for (k in 1..2) {
+        guias.alpha = (0x60 * moviendo).toInt()
+        if (moviendo > 0f) for (k in 1..2) {
             val gx = marco.left + marco.width() * k / 3
             val gy = marco.top + marco.height() * k / 3
             canvas.drawLine(gx, marco.top, gx, marco.bottom, guias)
             canvas.drawLine(marco.left, gy, marco.right, gy, guias)
         }
-        canvas.drawRoundRect(marco, 12f, 12f, borde)
+        canvas.drawRoundRect(marco, radio, radio, borde)
     }
 
     /** Devuelve lo que está adentro del recuadro, a 1920 px de ancho. */

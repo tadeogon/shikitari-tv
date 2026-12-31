@@ -8,13 +8,16 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 
 /**
- * Solo para Fire TV, donde el sistema no deja recibir el botón Home ni usar el servicio de accesibilidad:
- * mira cada poco qué app pasó a primer plano y, si es la pantalla de Amazon, abre Shikitari TV encima.
+ * Solo para los Fire TV viejos (Fire OS 5 y 6), donde no anda el servicio de accesibilidad. Los de ahora usan [InicioService],
+ * igual que Google TV: ahí este servicio ni se prende (y al querer prenderlo, la app se cerraba).
+ *
+ * Mira cada poco qué app pasó a primer plano y, si es la pantalla de Amazon, abre Shikitari TV encima.
  * Necesita el permiso de uso de apps (appops GET_USAGE_STATS, otorgado por ADB). No reemplaza el launcher del sistema.
  * Se apaga desde Ajustes > "Abrir Shikitari TV con Inicio".
  */
@@ -70,7 +73,7 @@ class BotonInicioService : Service() {
         private const val LAUNCHER_AMAZON = "com.amazon.tv.launcher"
         private const val INTERVALO_MS = 500L
 
-        fun esFireTv(contexto: Context) = try {
+        fun esFireViejo(contexto: Context) = Build.VERSION.SDK_INT < 28 && try {
             contexto.packageManager.getPackageInfo(LAUNCHER_AMAZON, 0)
             true
         } catch (e: PackageManager.NameNotFoundException) {
@@ -88,10 +91,10 @@ class BotonInicioService : Service() {
             )
         }
 
-        /** Arranca o apaga el servicio según el ajuste; devuelve true si quedó corriendo en un Fire TV. */
+        /** Arranca o apaga el servicio según el ajuste; devuelve true si quedó corriendo en un Fire TV viejo. */
         fun iniciarSiCorresponde(contexto: Context): Boolean {
             val intent = Intent(contexto, BotonInicioService::class.java)
-            if (!esFireTv(contexto)) return false
+            if (!esFireViejo(contexto)) return false
             if (!activado(contexto)) {
                 contexto.stopService(intent)
                 return false
@@ -102,7 +105,7 @@ class BotonInicioService : Service() {
     }
 }
 
-/** Al prender el Fire TV, arranca el servicio y abre Shikitari TV. */
+/** Al prender un Fire TV viejo, arranca el servicio y abre Shikitari TV. */
 class ArranqueReceiver : BroadcastReceiver() {
     override fun onReceive(contexto: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return

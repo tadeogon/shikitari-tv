@@ -34,10 +34,10 @@ object Respaldo {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) throw Exception("hace falta Android 10 o más en el celular")
         val rutas = tv.ejecutar("pm path $paquete", segundos = 20).lines()
             .map { it.trim() }.filter { it.startsWith("package:") }.map { it.removePrefix("package:") }
-        if (rutas.isEmpty()) throw Exception("la TV no encontró la app")
+        if (rutas.isEmpty()) throw Exception("la tele no encontró la app")
         val tamanos = rutas.map { ruta ->
             tv.ejecutar("stat -c %s ${ConexionTv.comillas(ruta)}", segundos = 20).trim().toLongOrNull()
-                ?: throw Exception("la TV no deja leer esta app")
+                ?: throw Exception("la tele no deja leer esta app")
         }
         val total = tamanos.sum()
         val version = Regex("versionName=(\\S+)")

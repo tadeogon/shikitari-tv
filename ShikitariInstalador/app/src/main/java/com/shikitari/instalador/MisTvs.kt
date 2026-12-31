@@ -6,6 +6,7 @@ import android.net.nsd.NsdServiceInfo
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /** Una TV guardada: el nombre lo elegís vos; la IP y el puerto se actualizan solos al conectar. */
@@ -44,7 +45,7 @@ object MisTvs {
         val tv = if (i >= 0) {
             lista[i].copy(puerto = puerto, modelo = modelo.ifBlank { lista[i].modelo })
         } else {
-            val base = modelo.ifBlank { "TV" }
+            val base = com.shikitari.instalador.ui.modeloDeTele(modelo).ifBlank { "Tele" }
             val repetidos = lista.count { it.nombre.startsWith(base) }
             TvGuardada(if (repetidos == 0) base else "$base ${repetidos + 1}", ip, puerto, modelo)
         }
@@ -79,13 +80,16 @@ object BuscadorTvs {
     const val CONEXION = "_adb-tls-connect._tcp"
     const val VINCULACION = "_adb-tls-pairing._tcp"
 
-    /** Devuelve IP → puerto de lo que encuentre en [segundos]. Se llama desde un hilo de fondo. */
-    fun buscar(contexto: Context, tipo: String = CONEXION, segundos: Long = 4): Map<String, Int> {
+    /**
+     * Devuelve IP → puerto de lo que encuentre en [segundos]. Si se busca una sola ([ip]), vuelve apenas aparece: casi
+     * siempre, en menos de un segundo. Se llama desde un hilo de fondo.
+     */
+    fun buscar(contexto: Context, tipo: String = CONEXION, segundos: Long = 4, ip: String? = null): Map<String, Int> {
         val nsd = contexto.getSystemService(Context.NSD_SERVICE) as NsdManager
-        val encontrados = java.util.Collections.synchronizedList(mutableListOf<NsdServiceInfo>())
+        val aparecen = LinkedBlockingQueue<NsdServiceInfo>()
         val oyente = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(info: NsdServiceInfo) {
-                encontrados += info
+                aparecen.put(info)
             }
             override fun onServiceLost(info: NsdServiceInfo) {}
             override fun onDiscoveryStarted(tipo: String) {}
@@ -93,30 +97,38 @@ object BuscadorTvs {
             override fun onStartDiscoveryFailed(tipo: String, error: Int) {}
             override fun onStopDiscoveryFailed(tipo: String, error: Int) {}
         }
+        val resultado = LinkedHashMap<String, Int>()
+        val vistas = HashSet<String>()
+        val fin = System.nanoTime() + TimeUnit.SECONDS.toNanos(segundos)
         try {
             nsd.discoverServices(tipo, NsdManager.PROTOCOL_DNS_SD, oyente)
-            Thread.sleep(segundos * 1000)
+            while (ip == null || ip !in resultado) {
+                val info = aparecen.poll(fin - System.nanoTime(), TimeUnit.NANOSECONDS) ?: break
+                if (!vistas.add(info.serviceName)) continue
+                // Se averigua la IP de a uno: los Android más viejos no dejan resolver dos a la vez.
+                val listo = CountDownLatch(1)
+                nsd.resolveService(info, object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(i: NsdServiceInfo, error: Int) = listo.countDown()
+                    override fun onServiceResolved(i: NsdServiceInfo) {
+                        direccion(i)?.let { resultado[it] = i.port }
+                        listo.countDown()
+                    }
+                })
+                listo.await(3, TimeUnit.SECONDS)
+            }
         } finally {
             try {
                 nsd.stopServiceDiscovery(oyente)
             } catch (_: Exception) {
             }
         }
-        // Se averigua la IP de a uno: los Android más viejos no dejan resolver dos a la vez.
-        val resultado = LinkedHashMap<String, Int>()
-        for (info in encontrados.toList().distinctBy { it.serviceName }) {
-            val listo = CountDownLatch(1)
-            nsd.resolveService(info, object : NsdManager.ResolveListener {
-                override fun onResolveFailed(i: NsdServiceInfo, error: Int) = listo.countDown()
-                override fun onServiceResolved(i: NsdServiceInfo) {
-                    val ip = i.host?.hostAddress
-                    if (ip != null && ip.contains('.')) resultado[ip] = i.port
-                    listo.countDown()
-                }
-            })
-            listo.await(3, TimeUnit.SECONDS)
-        }
         return resultado
+    }
+
+    /** La dirección de siempre (192.168…). Una tele puede anunciar varias, y las primeras ser de las largas (IPv6). */
+    private fun direccion(i: NsdServiceInfo): String? {
+        val todas = if (android.os.Build.VERSION.SDK_INT >= 34) i.hostAddresses else listOfNotNull(i.host)
+        return todas.firstOrNull { it is java.net.Inet4Address }?.hostAddress
     }
 
     /**
