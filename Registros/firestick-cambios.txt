@@ -364,3 +364,7 @@ INSTALADA com.pachi.tv 2.0.9 (versionCode 66) en Fire Stick, 16:02, y en Chromec
 INSTALADA Shikitari Instalador 5.0.8 (versionCode 37) en el celular, 16:02 -> Success (estaba la 5.0.7), lleva Ziota 2.0.9, Solari 1.55 y Shikitari TV 1.5
 PRUEBA    cerrar la app y volver a abrirla con el Fire Stick a los 5, 12, 15, 30 y 60 s: primera imagen en 352, 539, 6581, 432 y 429 ms. El corte apareció en dos de las cinco y la tele lo arregló sola en 6 a 7 s
 PRUEBA    control con el Fire Stick: el toque llega en -2 a 4 ms (error de la medición: 52). Imagen: 60 cuadros contra 115 del mediodía, porque el video se cerró y reabrió a los 4 s. Sin cierres inesperados en ninguno
+CORRIJO   el video de la prueba de las 16:08 no se cerró solo: lo cerró el guion de prueba (apretó Inicio)
+INSTALADA Shikitari Instalador 5.0.9 (versionCode 38) en el celular, 16:27 -> Success (estaba la 5.0.8). Las teles no cambian
+PRUEBA    salir de la app y volver tres veces con el Fire Stick: grabaciones de pantalla que quedan al salir, 0, 0 y 0 (antes se juntaban hasta 3)
+PRUEBA    control con el Fire Stick: toques en 0 a 9 ms (error 44). Imagen en vivo: 104 cuadros (60 con la 5.0.8), 3 separados por más de 33 ms. Sin cierres inesperados
