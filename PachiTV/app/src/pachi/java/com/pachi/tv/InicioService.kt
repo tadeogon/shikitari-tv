@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -18,9 +19,11 @@ import android.widget.Toast
 
 /**
  * Dos trabajos:
- *  1. El botón Inicio trae a Ziota, sin reemplazar la pantalla de la tele. El sistema abre siempre la suya, así que Ziota
- *     se le adelanta: sale apenas se suelta el botón, antes de que esa pantalla llegue a dibujarse. Si el aviso del botón
- *     no llega (depende de la tele), queda el camino de siempre: esperar a ver la pantalla de Google o de Amazon.
+ *  1. El botón Inicio trae a Ziota, sin reemplazar la pantalla de la tele. Hay tres caminos, del mejor al último:
+ *     - Quedarse con el botón: Ziota sale sola y la pantalla de la tele ni se entera (Google TV).
+ *     - Adelantarse: el sistema abre la suya y Ziota sale un instante después, antes de que llegue a dibujarse
+ *       (Fire TV, donde el botón no llega hasta acá pero el registro del sistema lo cuenta).
+ *     - El de siempre: esperar a ver la pantalla de Google o de Amazon y taparla.
  *  2. Botones remapeados: si un botón del control está asignado a otra app, se atrapa antes de que llegue al sistema.
  */
 class InicioService : AccessibilityService() {
@@ -54,7 +57,7 @@ class InicioService : AccessibilityService() {
 
     override fun onInterrupt() {}
 
-    // ---------- Botón Inicio: adelantarse ----------
+    // ---------- Botón Inicio: quedarse con él o adelantarse ----------
 
     /** Con el protector de pantalla puesto, Inicio solo lo saca y la tele sigue donde estaba: ahí no se trae a Ziota. */
     private var conProtector = false
@@ -67,14 +70,49 @@ class InicioService : AccessibilityService() {
     /** En esta tele la tecla Inicio llega hasta acá: entonces no hace falta leer el registro (ver [vigilarFire]). */
     @Volatile private var llegaInicio = false
 
-    /** La tecla sigue de largo hacia el sistema: mantenida, tiene que seguir abriendo el menú de la tele. */
-    private fun botonInicio(e: KeyEvent) {
+    /** Cómo viene de fábrica esta tele (-1 = no lo dice). */
+    private fun deFabrica(ajuste: String): Int {
+        val r = Resources.getSystem()
+        return r.getIdentifier(ajuste, "integer", "android").let { if (it == 0) -1 else r.getInteger(it) }
+    }
+
+    /** Lo que hace la tele al mantener el botón: 0 = nada, 1 = todas las apps, 2 = el asistente, 3 = su panel. */
+    private val alMantener by lazy { deFabrica("config_longPressOnHomeBehavior") }
+
+    /**
+     * Ziota se queda con el botón solo si no se pierde nada: lo de mantenerlo tiene que poder hacerse desde acá, y el doble
+     * toque no tiene que servir para nada (1 = apps recientes; 2 = el menú de la ventana flotante, si la tele la tiene).
+     * Si no, la tecla sigue de largo hacia el sistema.
+     */
+    private val puedeQuedarse by lazy {
+        val doble = deFabrica("config_doubleTapOnHomeBehavior")
+        (alMantener == 0 || alMantener == 3) &&
+            (doble <= 0 || doble == 2 && !packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
+    }
+    private var quedarse = false
+    private var mantenida = false
+    private val panel = Runnable {
+        mantenida = true
+        if (alMantener == 3) performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+    }
+
+    /** Devuelve si Ziota se queda con la tecla. Lo que se decide al apretarla vale también al soltarla. */
+    private fun botonInicio(e: KeyEvent): Boolean {
         llegaInicio = true
         principal.removeCallbacks(adelantarse)
-        val corta = e.action == KeyEvent.ACTION_UP && !e.isCanceled && e.eventTime - e.downTime < ViewConfiguration.getLongPressTimeout()
-        if (!corta || conProtector) return
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+            quedarse = !conProtector && puedeQuedarse
+            mantenida = false
+            if (quedarse) principal.postDelayed(panel, ViewConfiguration.getLongPressTimeout().toLong())
+        }
+        if (e.action != KeyEvent.ACTION_UP) return quedarse
+        principal.removeCallbacks(panel)
+        val corta = !e.isCanceled && !mantenida && e.eventTime - e.downTime < ViewConfiguration.getLongPressTimeout()
+        if (!corta || conProtector) return quedarse
         principal.post { MainActivity.alInicio?.invoke() }
-        principal.postDelayed(adelantarse, ESPERA)
+        if (!quedarse) principal.postDelayed(adelantarse, ESPERA)
+        else if (!MainActivity.adelante) principal.post(adelantarse)
+        return quedarse
     }
 
     // ---------- Botón Inicio: el camino de siempre ----------
@@ -135,7 +173,7 @@ class InicioService : AccessibilityService() {
     // ---------- Botones remapeados ----------
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_HOME) { botonInicio(event); return false }
+        if (event.keyCode == KeyEvent.KEYCODE_HOME) return botonInicio(event)
         val destino = Botones.destino(this, event.keyCode) ?: return false
         // Se atrapan el "apretar" y el "soltar"; la app se abre al soltar, una sola vez.
         if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0) abrir(destino)
@@ -194,7 +232,7 @@ class InicioService : AccessibilityService() {
     }
 
     companion object {
-        /** Lo que tarda el sistema en pedir su pantalla después de soltar el botón. Antes de eso, Ziota quedaría abajo. */
+        /** Si el botón siguió de largo: lo que tarda el sistema en pedir su pantalla. Antes de eso, Ziota quedaría abajo. */
         const val ESPERA = 40L
 
         // Google TV, Android TV viejo y Fire TV (Amazon)
