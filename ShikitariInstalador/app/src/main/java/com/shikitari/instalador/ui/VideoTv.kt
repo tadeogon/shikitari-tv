@@ -3,6 +3,7 @@ package com.shikitari.instalador.ui
 import io.github.muntashirakon.adb.Canales
 import android.media.MediaCodec
 import android.os.SystemClock
+import android.util.Log
 import android.view.Surface
 import com.shikitari.instalador.ConexionTv
 import io.github.muntashirakon.adb.AdbStream
@@ -28,16 +29,15 @@ class VideoTv(
     enum class Estado { CONECTANDO, EN_VIVO, FALLO }
 
     @Volatile private var activo = true
-    @Volatile private var canal: AdbStream? = null
     private val hilo = Thread({ bucle() }, "video-tv")
 
     fun empezar() = hilo.start()
 
-    fun parar() {
-        activo = false
-        try { canal?.close() } catch (_: Exception) {}
-        hilo.interrupt()
-    }
+    /**
+     * Se llama desde la pantalla, y desde ahí Android no deja mandar nada por la red: el canal lo cierra el hilo del video,
+     * que se entera en [QUIETO_MS] como mucho. Si no se cierra, la tele sigue grabando su pantalla para nadie.
+     */
+    fun parar() { activo = false }
 
     private fun bucle() {
         var fallos = 0
@@ -51,7 +51,7 @@ class VideoTv(
                 alCambiar(Estado.FALLO)
                 return
             } else {
-                try { Thread.sleep(700) } catch (_: InterruptedException) { return }
+                Thread.sleep(700)
             }
         }
     }
@@ -59,8 +59,14 @@ class VideoTv(
     /** Una tanda de video. Devuelve true si llegó a mostrar al menos una imagen. */
     private fun sesion(): Boolean {
         val c = tv.abrirCanal("screenrecord --output-format=h264 --size ${ANCHO}x$ALTO --bit-rate $BITS -")
-        canal = c
-        val dec = MediaCodec.createDecoderByType("video/avc")
+        val dec = try {
+            if (!activo) throw IOException("ya salió")
+            MediaCodec.createDecoderByType("video/avc")
+        } catch (e: Exception) {
+            try { c.close() } catch (_: Exception) {}
+            throw e
+        }
+        var motivo = "salió de la pantalla"
         val mostro = java.util.concurrent.atomic.AtomicBoolean(false)
         val andando = java.util.concurrent.atomic.AtomicBoolean(true)
         val salida = Thread({
@@ -69,7 +75,7 @@ class VideoTv(
             while (andando.get()) {
                 val i = try { dec.dequeueOutputBuffer(info, 20_000) } catch (e: Exception) { break }
                 if (i >= 0) {
-                    try { dec.releaseOutputBuffer(i, true) } catch (e: Exception) { break }
+                    try { dec.releaseOutputBuffer(i, activo) } catch (e: Exception) { break }
                     if (mostro.compareAndSet(false, true)) alCambiar(Estado.EN_VIVO)
                 }
             }
@@ -110,7 +116,10 @@ class VideoTv(
             while (activo) {
                 val nuevo = cola.poll(QUIETO_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
                 if (nuevo != null) {
-                    if (nuevo.isEmpty()) break // terminó la tanda (los 3 minutos) o se cortó
+                    if (nuevo.isEmpty()) { // terminó la tanda (los 3 minutos) o se cortó
+                        motivo = "la tele lo cerró"
+                        break
+                    }
                     if (largo + nuevo.size > buf.size) buf = buf.copyOf(maxOf(buf.size * 2, largo + nuevo.size))
                     System.arraycopy(nuevo, 0, buf, largo, nuevo.size)
                     largo += nuevo.size
@@ -148,9 +157,14 @@ class VideoTv(
                 largo = quedan
             }
         } catch (e: IOException) {
+            motivo = e.message.orEmpty()
             // Video desfasado o decodificador trabado: se cierra esta tanda y el bucle abre otra limpia.
             // (Si ya se había visto algo, no cuenta como falla.)
+        } catch (e: RuntimeException) {
+            motivo = e.toString()
+            throw e
         } finally {
+            Log.i("Video", "Se cierra: $motivo")
             andando.set(false)
             try { c.close() } catch (_: Exception) {}
             try { salida.join(300) } catch (_: InterruptedException) {}

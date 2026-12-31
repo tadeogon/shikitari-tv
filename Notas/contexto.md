@@ -32,6 +32,7 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
   - Se arregla soltándolo también desde la tele, **después** que el celular: lo hace `Mando.kt` (Ziota 2.0.9) si a los 8 segundos sin noticias el celular no contesta ningún ping. Y la app insiste mientras no conecta (Instalador 5.0.8).
   - No tratar de soltarlo al cerrar la app: se probó de tres maneras y las tres empeoran, porque el aviso viaja por ese mismo enlace y no llega.
   - Al medirlo, no mandar pings seguidos: también son hablarse, y le estiran la vida al enlace. Mirar `logcat | grep TDLS` en los dos, en vivo (el registro del Fire pierde líneas).
+- **Desde la pantalla no se cierra un canal de la tele:** Android no deja usar la red desde ahí, la librería ya lo da por cerrado y nadie avisa. La tele seguía grabando su pantalla para nadie (hasta tres a la vez). Se cierra siempre desde otro hilo (`VideoTv.parar`, `MandoRapido.apagar`). El video escribe por qué se cierra: `logcat -s Video`.
 - Lo que se abre en la tele con `shell:` se muere cuando se corta la conexión: para que siga hay que empezar con `trap '' HUP`.
 
 - Ziota 2.0 y el instalador 5.0 cambiaron todo el diseño (`docs/DISENO.md`). El celular le pide a Ziota los dibujos de las apps (`Puente.kt`) y le manda las teclas por un camino rápido (`Mando.kt`); si la tele tiene una Ziota vieja, usa lo de antes.
