@@ -23,13 +23,14 @@ entradas(){ "$ADB" -s "$1" shell 'a=$(date +%s%3N); dumpsys input > /data/local/
 
 read -r dc ec <<< "$(reloj "$CELU")"; read -r dt et <<< "$(reloj "$TELE")"
 echo "relojes: celular $dc ms (±$ec), tele $dt ms (±$et)"
-"$ADB" -s "$CELU" shell "dumpsys gfxinfo $P reset > /dev/null; for i in 1 2 3 4; do input tap $XD $YD; sleep 0.7; done"
+desde=${EPOCHREALTIME/[.,]/}; desde=$((desde / 1000 - 30))
+"$ADB" -s "$CELU" shell "dumpsys gfxinfo $P reset > /dev/null; for i in 1 2 3 4; do input tap $XD $YD; sleep 0.7; done; sleep 0.5"
 entradas "$CELU" MotionEvent > /tmp/c.txt; entradas "$TELE" KeyEvent > /tmp/t.txt
-awk -v dc="$dc" -v dt="$dt" -v e="$((ec + et))" '
+awk -v dc="$dc" -v dt="$dt" -v e="$((ec + et))" -v desde="$desde" '
  FNR==1{f++; m[f]=($1+$2)/2; r[f]=($2-$1)/2; next}
- {n[f]++; h[f,n[f]]=m[f]-$1-(f==1?dc:dt)}
- END{ if(n[1]<8||n[2]<8){print "faltan datos: toques " n[1]+0 ", teclas " n[2]+0; exit}
-  for(k=0;k<4;k++){c=h[1,n[1]-7+2*k]; t=h[2,n[2]-7+2*k]; printf "toque %d: llega a la tele en %d ms\n",k+1,t-c}
+ {x=m[f]-$1-(f==1?dc:dt); if(x>=desde){n[f]++; h[f,n[f]]=x}}
+ END{ if(n[1]!=8||n[2]!=8){print "no se puede comparar: de 4 toques (apretar y soltar) entraron " n[1]+0 " de 8 en el celular y " n[2]+0 " de 8 en la tele"; exit}
+  for(k=0;k<4;k++){c=h[1,1+2*k]; t=h[2,1+2*k]; printf "toque %d: llega a la tele en %d ms\n",k+1,t-c}
   printf "(puede errar en ±%d ms)\n",e+r[1]+r[2]}' /tmp/c.txt /tmp/t.txt
 # La imagen: cada cuadro del video hace que la app se dibuje de nuevo.
 "$ADB" -s "$CELU" shell "sleep 1; dumpsys gfxinfo $P reset > /dev/null; for i in 1 2 3 4; do input tap $XI $YI; sleep 0.35; done; sleep 0.4; dumpsys gfxinfo $P framestats" | tr -d '\r' | awk -F, '
