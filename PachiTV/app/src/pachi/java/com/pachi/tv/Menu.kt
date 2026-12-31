@@ -47,6 +47,7 @@ class Menu(casa: MainActivity, secciones: List<Pair<String, String>>, actual: St
     private val columna = Columna(casa)
     private val sombra = object : View(casa) {
         private val p = Paint(Paint.DITHER_FLAG)
+        override fun hasOverlappingRendering() = false
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
             p.shader = LinearGradient(0f, 0f, w.toFloat(), 0f, intArrayOf(0xF2000000.toInt(), 0xE0000000.toInt(), 0x00000000), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         }

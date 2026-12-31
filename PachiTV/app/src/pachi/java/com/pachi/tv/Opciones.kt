@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Build
 import android.view.KeyEvent
 import android.view.View
 import kotlin.math.max
@@ -27,7 +28,7 @@ class Opciones(
     private val anteriores = ArrayList<Hoja>()
     private var actual = Hoja(titulo, explicacion, lista, 0)
     private val columna = Columna(casa)
-    private val panel = View(casa).apply { background = pastilla(Fondo.actual.panel or 0xFF000000.toInt(), dp(18f)) }
+    private val panel = View(casa).deUnaCapa().apply { background = pastilla(Fondo.actual.panel or 0xFF000000.toInt(), dp(18f)) }
     private val sombra = Sombra(casa, ancla)
     private val margen = dp(8)
     private val anchoPanel = dp(if (ancla != null) 280 else 340)
@@ -38,14 +39,23 @@ class Opciones(
 
     /** Oscurece todo menos la ficha: se ve de qué app es el menú. */
     private class Sombra(c: Context, private val hueco: RectF?) : View(c) {
-        private val camino = Path().apply { fillType = Path.FillType.EVEN_ODD }
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xA6000000.toInt() }
-        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-            camino.reset()
-            camino.addRect(0f, 0f, w.toFloat(), h.toFloat(), Path.Direction.CW)
-            hueco?.let { camino.addRoundRect(it, dp(14.5f), dp(14.5f), Path.Direction.CW) }
+        private val todo = RectF()
+        private val esquina = dp(14.5f)
+        override fun hasOverlappingRendering() = false
+        override fun onDraw(c: Canvas) {
+            todo.set(0f, 0f, width.toFloat(), height.toFloat())
+            when {
+                hueco == null -> c.drawRect(todo, p)
+                // La placa de video sabe dibujar esto sola; un camino del tamaño de la pantalla lo tendría que armar el procesador.
+                Build.VERSION.SDK_INT >= 29 -> c.drawDoubleRoundRect(todo, 0f, 0f, hueco, esquina, esquina, p)
+                else -> c.drawPath(Path().apply {
+                    fillType = Path.FillType.EVEN_ODD
+                    addRect(todo, Path.Direction.CW)
+                    addRoundRect(hueco, esquina, esquina, Path.Direction.CW)
+                }, p)
+            }
         }
-        override fun onDraw(c: Canvas) = c.drawPath(camino, p)
     }
 
     init {

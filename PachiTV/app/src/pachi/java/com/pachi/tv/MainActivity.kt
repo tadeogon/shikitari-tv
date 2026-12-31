@@ -56,7 +56,6 @@ class MainActivity : Activity() {
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
         Informes.instalar(this)
-        window.setBackgroundDrawable(null)
         Motor.quieto = Apps.prefs(this).getBoolean("sin_animaciones", false)
         Fondo.cargar(this)
         Apps.recordar(this)
@@ -68,7 +67,6 @@ class MainActivity : Activity() {
         despegue = Despegue(this)
         lugarDeCapas = FrameLayout(this)
         raiz = Raiz(this).apply {
-            setBackgroundColor(Color.BLACK)
             isFocusable = true
             clipChildren = false
             addView(escena, llenar())
@@ -80,6 +78,8 @@ class MainActivity : Activity() {
             linea = this@MainActivity.linea
         }
         setContentView(raiz)
+        // Sin el fondo del sistema (después de poner la vista; antes no hace efecto): [Escena] ya tapa toda la pantalla.
+        window.setBackgroundDrawable(null)
         escena.preparar()
         musica.alCambiar += { inicio.musicaCambio(); esperarQuieto() }
         registrar()

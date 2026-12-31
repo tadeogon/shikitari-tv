@@ -79,22 +79,29 @@ class Escena(contexto: Context) : View(contexto) {
 
     override fun hasOverlappingRendering() = false
 
+    /**
+     * Es la única vista que pinta la pantalla entera, así que no puede quedar nada sin tapar. Pero tampoco de más: cada
+     * pantalla entera que se pinta abajo de otra le cuesta a la tele lo mismo que una que se ve.
+     */
     override fun onDraw(c: Canvas) {
-        c.drawColor(Color.BLACK)
         destino.set(0, 0, width, height)
-        viejas?.let { pintar(c, it.first, it.second, 1f) }
-        pintar(c, nitida, borrosa, aparece.valor.coerceIn(0f, 1f))
+        val a = aparece.valor.coerceIn(0f, 1f)
+        val anterior = viejas
+        if (anterior != null) pintar(c, anterior.first, anterior.second, 1f)
+        else if (nitida == null || a < 1f) c.drawColor(Color.BLACK)
+        pintar(c, nitida, borrosa, a)
         if (noche.valor > 0.005f) c.drawColor((noche.valor.coerceIn(0f, 1f) * 200).toInt() shl 24)
     }
 
     private fun pintar(c: Canvas, nitida: Bitmap?, borrosa: Bitmap?, a: Float) {
         val v = velo.valor.coerceIn(0f, 1f)
-        if (v < 0.995f) nitida?.let {
+        val soloBorrosa = borrosa != null && v > 0.995f
+        if (!soloBorrosa) nitida?.let {
             pintura.alpha = (a * 255).toInt()
             c.drawBitmap(it, null, destino, pintura)
         }
         if (v > 0.005f) borrosa?.let {
-            pintura.alpha = (a * v * 255).toInt()
+            pintura.alpha = ((if (soloBorrosa) a else a * v) * 255).toInt()
             c.drawBitmap(it, null, destino, pintura)
         }
     }
@@ -158,6 +165,9 @@ class Escena(contexto: Context) : View(contexto) {
 
             sombrear(lienzo, w, h)
 
+            // Sin transparencia, la placa de video las copia sin mezclarlas con lo de abajo.
+            entera.setHasAlpha(false)
+            chica.setHasAlpha(false)
             // Guardadas en la placa de video: no ocupan memoria dos veces.
             return enPlaca(entera) to enPlaca(chica)
         }

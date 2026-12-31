@@ -43,7 +43,7 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
 
     /** La ficha que se está moviendo de lugar, si hay alguna. */
     /** Con la primera fila elegida, la que sigue apenas asoma: sale de lo oscuro en vez de quedar cortada por el borde. */
-    private val pie = View(casa).apply {
+    private val pie = View(casa).deUnaCapa().apply {
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0, 0xE6000000.toInt()))
     }
 

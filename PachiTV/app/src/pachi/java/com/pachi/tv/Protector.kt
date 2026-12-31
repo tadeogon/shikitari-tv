@@ -215,6 +215,7 @@ class ProtectorService : DreamService() {
         isFullscreen = true
         isInteractive = false
         setContentView(LogoRebotando(this))
+        window.setBackgroundDrawable(null) // el negro lo pinta la vista: uno solo, que esto queda horas prendido
     }
 }
 
@@ -223,6 +224,7 @@ class ProtectorActivity : Activity() {
     override fun onCreate(estado: Bundle?) {
         super.onCreate(estado)
         setContentView(LogoRebotando(this))
+        window.setBackgroundDrawable(null) // el negro lo pinta la vista: uno solo, que esto queda horas prendido
     }
 
     override fun onKeyDown(codigo: Int, e: KeyEvent): Boolean {

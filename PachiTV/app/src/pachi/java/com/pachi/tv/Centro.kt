@@ -143,7 +143,8 @@ class Centro(casa: MainActivity) : Capa(casa) {
             if (audio.isVolumeFixed) return false
             val antes = leer()
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (paso > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
-            if (leer() == antes && !Sistema.suenaPorBluetooth(audio)) {
+            if (leer() != antes) ajeno = false // cambió: el número sí es el que se escucha
+            else if (!Sistema.suenaPorBluetooth(audio)) {
                 // Había lugar para cambiar y no cambió: el número no es el que se escucha, así que no se muestra.
                 if (antes != if (paso > 0) tope else 0) ajeno = true
                 // Con el sonido saliendo por la tele (HDMI), Android no deja tocar su volumen: se manda la tecla de

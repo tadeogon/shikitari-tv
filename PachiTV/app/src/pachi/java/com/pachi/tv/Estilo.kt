@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -80,6 +81,9 @@ fun Context.icono(id: Int, lado: Int = 22, color: Int = Tono.TEXTO): ImageView =
     imageTintList = ColorStateList.valueOf(color)
     layoutParams = LinearLayout.LayoutParams(dp(lado), dp(lado))
 }
+
+/** Una vista que es un solo dibujo: al desvanecerla, la tele no tiene que armarla aparte y después mezclarla. */
+fun View.deUnaCapa(): View = apply { if (Build.VERSION.SDK_INT >= 24) forceHasOverlappingRendering(false) }
 
 fun pastilla(color: Int, radio: Float) = GradientDrawable().apply {
     setColor(color)
