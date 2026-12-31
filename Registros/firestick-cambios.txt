@@ -321,3 +321,6 @@ INSTALADA com.pachi.tv 2.0 (versionCode 57) en Fire Stick 192.168.100.71 -> Succ
 CAMBIO    cmd package compile -m speed -f com.pachi.tv (la deja compilada para que ande fluida desde la primera vez)
 PRUEBA    abrir desde cero: antes 1,38 s, después 0,37 s. Volver de otra app: antes 104 a 132 ms, después 72 a 81 ms. Memoria: antes 101 MB, después 81 MB. Cuadros lentos: antes 6,6 % (21 de 320), después 7,2 % (99 de 1374); percentil 99: antes 46 ms, después 22 ms
 INSTALADA Shikitari Instalador 5.0 (versionCode 29) en el celular 192.168.100.74 -> Success (estaba la 4.4), lleva Ziota 2.0.1 y Solari 1.55. Hubo que vincular de nuevo el celular con la PC
+INSTALADA com.pachi.tv 2.0.4 (versionCode 61) en Fire Stick 192.168.100.71 -> Success (estaba la 2.0), con la tele en reposo. Servicio Inicio activo. Compilada con -m speed
+INSTALADA Shikitari Instalador 5.0.3 (versionCode 32) en el celular 192.168.100.74 -> Success (estaba la 5.0), lleva Ziota 2.0.4 y Solari 1.55. Compilada con -m speed
+CAMBIO    2.0.4: la tele pinta un tercio de lo que pintaba en cada cuadro, Bluetooth y volumen dicen la verdad, tapa de la música, fichas legibles y textos parejos. Falta medirla con la tele prendida
