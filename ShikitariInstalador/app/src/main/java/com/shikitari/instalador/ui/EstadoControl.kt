@@ -52,21 +52,39 @@ class EstadoControl(private val app: EstadoApp) {
     var pausa by mutableStateOf(false)
         private set
 
-    // Video en vivo: si la TV no puede, se vuelve a las fotos (una por segundo).
+    // Video en vivo. Si la tele no lo manda (las viejas no pueden; una recién prendida, a veces tampoco), van fotos, una
+    // por segundo, y cada tanto se vuelve a probar el video por atrás, sin sacarlas.
     var videoFallo by mutableStateOf(false)
     var enVivo by mutableStateOf(false)
         private set
+    var probando by mutableStateOf(false)
+        private set
+    private var pruebas = 0
 
     fun alVideo(e: VideoTv.Estado) {
         when (e) {
             VideoTv.Estado.CONECTANDO -> enVivo = false
-            VideoTv.Estado.EN_VIVO -> enVivo = true
+            VideoTv.Estado.EN_VIVO -> {
+                enVivo = true
+                videoFallo = false
+                probando = false
+                pruebas = 0
+            }
             VideoTv.Estado.FALLO -> {
                 enVivo = false
+                probando = false
+                if (!videoFallo) Bitacora.anotar(contexto, "▸ Vista en vivo: la tele no mandó video, se usan fotos")
                 videoFallo = true
-                Bitacora.anotar(contexto, "▸ Vista en vivo: la tele no mandó video, se usan fotos")
             }
         }
+    }
+
+    /** Cuánto falta para volver a probar el video, en milisegundos: 10 segundos, 20, 40… hasta 5 minutos. */
+    fun esperaVideo() = (10_000L shl minOf(pruebas, 5)).coerceAtMost(300_000)
+
+    fun probarVideo() {
+        pruebas++
+        probando = true
     }
 
     var apps by mutableStateOf<List<AppTele>>(emptyList())
@@ -86,7 +104,7 @@ class EstadoControl(private val app: EstadoApp) {
         hiloTeclas.shutdownNow()
         hiloVolumen.shutdownNow()
         hiloApps.shutdownNow()
-        mando.cerrar()
+        mando.apagar()
         caras.cerrar()
     }
 
@@ -97,6 +115,8 @@ class EstadoControl(private val app: EstadoApp) {
     /** Se conectó otra tele: se vuelve a probar el video y se olvida la imagen de la anterior. */
     fun otraTele() {
         videoFallo = false
+        probando = false
+        pruebas = 0
         pausa = false
         imagen = null
         aviso = null
@@ -200,7 +220,7 @@ class EstadoControl(private val app: EstadoApp) {
     /** Abre el camino rápido de las teclas (si la tele tiene Ziota 2). Mientras tanto anda el de siempre. */
     fun prepararMando() {
         val ip = app.conectada?.ip ?: return
-        hiloTeclas.execute { mando.preparar(ip) }
+        mando.preparar(ip)
     }
 
     private val espera = Handler(Looper.getMainLooper())
@@ -234,6 +254,7 @@ class EstadoControl(private val app: EstadoApp) {
                         app.tv.ejecutar("input keyevent " + if (larga) "--longpress " + juntas[i].removePrefix(LARGA) else juntas.subList(i, hasta).joinToString(" "), segundos = 10)
                         i = hasta
                     }
+                    mando.preparar(ip) // que la próxima ya vaya por el camino rápido
                 }
                 // Que la vista muestre enseguida el cambio, sin esperar al próximo segundo.
                 app.enUi { if (!pausa && videoFallo) pedirCaptura() }

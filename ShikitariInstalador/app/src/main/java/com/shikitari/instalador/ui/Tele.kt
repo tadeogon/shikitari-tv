@@ -101,7 +101,7 @@ fun PantallaTele(app: EstadoApp, control: EstadoControl, mirando: Boolean, chica
         if (imagen != null) Image(imagen, null, Modifier.fillMaxSize().graphicsLayer { alpha = opaca }, contentScale = ContentScale.FillBounds)
         // key: si cambia la tele o se reconecta, el video arranca de nuevo.
         val t = app.conectada
-        if (mirando && t != null && !control.videoFallo) androidx.compose.runtime.key(t.ip, t.puerto) {
+        if (mirando && t != null && (!control.videoFallo || control.probando)) androidx.compose.runtime.key(t.ip, t.puerto) {
             VistaVideo(app, control, Modifier.fillMaxSize().graphicsLayer { alpha = if (control.enVivo) opaca else 0f })
         }
         if (chica && control.protegida && !control.dormida && s == Situacion.VIENDO) control.abierta?.let { control.caras.de(it) }?.let { Logo(it, Modifier.fillMaxSize().padding(9.dp)) }
@@ -125,15 +125,18 @@ private fun Aviso(s: Situacion?, app: EstadoApp, control: EstadoControl, irATele
                 Text("Esta app no deja mostrar su imagen. El control anda igual.", style = Letras.detalle, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
             }
             Situacion.VIENDO, Situacion.SIN_TELES -> Unit
-            Situacion.CONECTANDO -> Text(if (app.conectandoCon == null) "Reconectando con $nombre" else "Conectando con $nombre", style = Letras.fuerte, textAlign = TextAlign.Center)
+            Situacion.CONECTANDO -> if (app.pidePermiso) {
+                Text("Falta tu permiso en la tele", style = Letras.fuerte, textAlign = TextAlign.Center)
+                Text("Con su control, marcá «Permitir siempre» y aceptá.", style = Letras.detalle, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 3.dp))
+            } else Text(if (app.conectandoCon == null) "Reconectando con $nombre" else "Conectando con $nombre", style = Letras.fuerte, textAlign = TextAlign.Center)
             Situacion.ESPERANDO -> Text(control.aviso ?: "Esperando la imagen", style = Letras.detalle, textAlign = TextAlign.Center)
             Situacion.PAUSA -> {
                 Icono(R.drawable.i_play_lleno, tamano = 34.dp)
                 Text("En pausa", style = Letras.detalle, modifier = Modifier.padding(top = 8.dp))
             }
             Situacion.NO_CONTESTA -> {
-                Text("$nombre no contesta", style = Letras.fuerte, textAlign = TextAlign.Center)
-                Text("Fijate que esté prendida y en el mismo Wi-Fi.", style = Letras.detalle, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 3.dp, bottom = 14.dp))
+                Text(if (app.pidePermiso) "Falta tu permiso en la tele" else "$nombre no contesta", style = Letras.fuerte, textAlign = TextAlign.Center)
+                Text(porQueNo(app), style = Letras.detalle, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 3.dp, bottom = 14.dp))
                 Pastilla("Probar de nuevo") { (app.conectada ?: app.noContesto)?.let { app.conectar(it) } }
             }
             Situacion.SIN_ELEGIR -> {
@@ -143,6 +146,10 @@ private fun Aviso(s: Situacion?, app: EstadoApp, control: EstadoControl, irATele
         }
     }
 }
+
+/** Qué hacer con una tele que no contesta. */
+fun porQueNo(app: EstadoApp) =
+    if (app.pidePermiso) "Si no ves el cartel, desenchufala 10 segundos y probá de nuevo." else "Fijate que esté prendida y en el mismo Wi-Fi."
 
 /** Botón chico, para adentro de otra cosa. */
 @Composable

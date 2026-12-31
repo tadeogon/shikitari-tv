@@ -25,6 +25,14 @@ object Canales {
     private val cola = campo(AdbStream::class.java, "mReadQueue")
     private val suelto = campo(AdbStream::class.java, "mReadBuffer")
     private val porCerrar = campo(AdbStream::class.java, "mPendingClose")
+    private val laDeAhora = campo(AbsAdbConnectionManager::class.java, "mAdbConnection")
+    private val yaSePresento = campo(AdbConnection::class.java, "mSentSignature")
+
+    /**
+     * Mientras se conecta: la tele preguntó quién es y sigue sin dejarlo pasar. O sea que no conoce este celular y está
+     * mostrando «¿Permitir depuración?». (Se mira por acá porque la librería no contesta nada hasta terminar de conectar.)
+     */
+    fun pidePermiso(quien: AbsAdbConnectionManager): Boolean = (laDeAhora.get(quien) as AdbConnection?)?.let { yaSePresento.getBoolean(it) } == true
 
     /** Abre un canal y espera la respuesta como mucho [tope] milisegundos. */
     fun abrir(conexion: AdbConnection, servicio: String, tope: Long): AdbStream {

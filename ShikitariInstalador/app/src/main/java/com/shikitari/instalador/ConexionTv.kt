@@ -36,7 +36,7 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
     init {
         api = 30 // Depuración inalámbrica con emparejamiento existe desde Android 11 (API 30)
         // Sin esto, si la TV no contesta el saludo, la librería espera PARA SIEMPRE
-        // (era el «Conectando…» que no terminaba nunca). 15 s da tiempo a aceptar el cartel en la TV.
+        // (era el «Conectando…» que no terminaba nunca). Al conectar se cambia por la paciencia pedida.
         setTimeout(15, TimeUnit.SECONDS)
         val archivoLlave = File(contexto.filesDir, "adb.key")
         val archivoCert = File(contexto.filesDir, "adb.crt")
@@ -226,25 +226,46 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
         return salida.toString(Charsets.UTF_8.name())
     }
 
+    /** La dirección con la que la tele conectada ve a este celular. */
+    @Volatile var miDireccion = ""
+        private set
+
     private var ultimoHost: String? = null
     private var ultimoPuerto = 0
 
-    /** Conecta de nuevo aunque haya quedado abierta una conexión vieja, y recuerda a dónde para reconectar sola. */
+    /**
+     * Conecta de nuevo aunque haya quedado abierta una conexión vieja, y recuerda a dónde para reconectar sola.
+     * Espera 20 segundos como mucho, y la corta antes si deja de [valer] (se eligió otra tele). Si la tele no conoce este
+     * celular y está mostrando «¿Permitir depuración?», avisa con [alPedirPermiso] y le da [paraAceptar] segundos.
+     */
     @Synchronized
-    fun reconectar(host: String, puerto: Int): Boolean {
+    fun reconectar(host: String, puerto: Int, paraAceptar: Long = 20, valer: () -> Boolean = { true }, alPedirPermiso: () -> Unit = {}): Boolean {
         soltar()
         // 1) ¿Hay algo escuchando en esa IP y puerto? Si la TV está apagada o cambió de puerto,
         //    la librería se quedaba esperando minutos (o para siempre) y trababa todo lo demás.
         try {
-            java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, puerto), 3000) }
+            java.net.Socket().use {
+                it.connect(java.net.InetSocketAddress(host, puerto), 3000)
+                miDireccion = it.localAddress.hostAddress.orEmpty()
+            }
         } catch (e: Exception) {
             return false
         }
-        // 2) Conectar, pero con tope de 20 s pase lo que pase (si no, se suelta y se sigue).
+        // 2) Conectar, pero con tope pase lo que pase (si no, se suelta y se sigue).
+        setTimeout(maxOf(20, paraAceptar), TimeUnit.SECONDS)
         val tarea = Executors.newSingleThreadExecutor()
         val futuro = tarea.submit<Boolean> { connect(host, puerto) }
+        val desde = System.nanoTime()
+        var espera = false
         val ok = try {
-            futuro.get(20, TimeUnit.SECONDS)
+            var r: Boolean? = null
+            while (r == null) {
+                r = try { futuro.get(200, TimeUnit.MILLISECONDS) } catch (e: java.util.concurrent.TimeoutException) { null }
+                val van = (System.nanoTime() - desde) / 1_000_000_000.0
+                if (r == null && (van > (if (espera) paraAceptar else 20) || !valer())) throw IOException("no contestó a tiempo")
+                if (r == null && !espera && van > SALUDO && Canales.pidePermiso(this)) { espera = true; alPedirPermiso() }
+            }
+            r
         } catch (e: java.util.concurrent.ExecutionException) {
             throw (e.cause as? Exception) ?: e // por ejemplo «pairing is required»: se explica arriba
         } catch (e: Exception) {
@@ -261,10 +282,18 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
         return ok
     }
 
+    /** ¿Hay alguien del otro lado? Solo toca la puerta: no conecta ni corta nada. */
+    fun atiende(host: String, puerto: Int): Boolean = puerto > 0 && try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, puerto), 1500) }
+        true
+    } catch (e: Exception) {
+        false
+    }
+
     /** Conecta solo si hace falta: si otro pedido ya reconectó, usa esa conexión en vez de tirarla abajo. */
     @Synchronized
-    fun conectarSiHaceFalta(host: String, puerto: Int): Boolean =
-        if (isConnected && ultimoHost == host) true else reconectar(host, puerto)
+    fun conectarSiHaceFalta(host: String, puerto: Int, valer: () -> Boolean = { true }, alPedirPermiso: () -> Unit = {}): Boolean =
+        if (isConnected && ultimoHost == host) true else reconectar(host, puerto, valer = valer, alPedirPermiso = alPedirPermiso)
 
     /** Si la conexión se cortó (la TV entró en reposo, se cambió de app, etc.), vuelve a conectar sola. */
     @Synchronized
@@ -367,6 +396,9 @@ class ConexionTv private constructor(contexto: Context) : AbsAdbConnectionManage
     }
 
     companion object {
+        /** Los segundos que tarda, de sobra, en saludar una tele que ya conoce este celular. */
+        private const val SALUDO = 1.2
+
         /** Pone una ruta entre comillas para la consola de la TV (por si tiene espacios, paréntesis, etc.). */
         fun comillas(texto: String) = "'" + texto.replace("'", "'\\''") + "'"
 

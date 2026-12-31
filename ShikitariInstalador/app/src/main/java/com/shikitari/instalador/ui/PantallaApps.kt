@@ -181,13 +181,14 @@ fun FaltaTele(paraQue: String, app: EstadoApp) {
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(bottom = margenes.abajo), verticalArrangement = Arrangement.Center) {
         Text(
             when {
+                app.pidePermiso -> "Falta tu permiso en la tele"
                 conectando != null -> "Conectando con ${conectando.nombre}"
                 callada != null -> "${callada.nombre} no contesta"
                 else -> "No hay ninguna tele conectada"
             },
             style = Letras.titulo,
         )
-        Text(if (callada != null) "Fijate que esté prendida y en el mismo Wi-Fi." else paraQue, style = Letras.cuerpo, color = Colores.texto2, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
+        Text(if (callada != null) porQueNo(app) else if (app.pidePermiso) "Con su control, marcá «Permitir siempre» y aceptá." else paraQue, style = Letras.cuerpo, color = Colores.texto2, modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
         if (callada != null) Boton("Probar de nuevo", { app.conectar(callada) }, peso = Peso.SUAVE)
         else Boton("Elegir tele", { hojas.abrir { cerrar -> HojaTeles(app, Color.White, { app.pedirAgregar = true }, cerrar) } }, peso = Peso.SUAVE, cargando = conectando != null)
     }

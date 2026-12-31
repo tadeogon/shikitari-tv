@@ -24,6 +24,10 @@ object ProbarWifi {
         val clase = Class.forName("android.app.ActivityThread")
         val hilo = clase.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
         try { clase.getDeclaredField("sCurrentActivityThread").apply { isAccessible = true }.set(null, hilo) } catch (e: Throwable) { }
+        try { // Android 14 en adelante lo necesita para armar el contexto
+            val control = Class.forName("android.app.ConfigurationController").getDeclaredConstructor(Class.forName("android.app.ActivityThreadInternal"))
+            clase.getDeclaredField("mConfigurationController").apply { isAccessible = true }.set(hilo, control.apply { isAccessible = true }.newInstance(hilo))
+        } catch (e: Throwable) { }
         val c = (clase.getMethod("getSystemContext").invoke(hilo) as Context).createPackageContext("com.android.shell", 0)
         val w = c.getSystemService(Context.WIFI_SERVICE) as WifiManager
         println("${Build.MODEL}, Android ${Build.VERSION.RELEASE}. Enlace directo (TDLS): ${if (w.isTdlsSupported) "lo soporta" else "no lo soporta"}")

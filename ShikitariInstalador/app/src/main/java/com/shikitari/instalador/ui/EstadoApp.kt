@@ -52,6 +52,9 @@ class EstadoApp(contextoActividad: Context) {
     /** La última que no contestó, para ofrecer probar de nuevo. */
     var noContesto by mutableStateOf<TvGuardada?>(null)
         private set
+    /** La tele atiende pero espera que alguien acepte «¿Permitir depuración?» (o se fue el tiempo sin que lo acepten). */
+    var pidePermiso by mutableStateOf(false)
+        private set
     var buscando by mutableStateOf(false)
         private set
     /** Alguna pantalla pidió ir a «Agregar una tele» (la raíz la abre). */
@@ -77,6 +80,11 @@ class EstadoApp(contextoActividad: Context) {
     // 4) si tampoco puede, muestra arriba «Se desconectó» con un botón para volver a conectar.
 
     enum class Enlace { BIEN, RECONECTANDO, PERDIDO }
+
+    companion object {
+        /** Lo que se le da a la persona para ir a la tele, leer «¿Permitir depuración?» y aceptar, en segundos. */
+        private const val PARA_ACEPTAR = 60L
+    }
 
     var enlace by mutableStateOf(Enlace.BIEN)
         private set
@@ -113,7 +121,7 @@ class EstadoApp(contextoActividad: Context) {
 
     /** Revisa la conexión en segundo plano (si ya se está revisando, no hace nada). */
     fun revisarConexion() {
-        if (conectada == null) return
+        if (conectada == null) return mirarSiVolvio()
         // Si ya está perdida, no insisto más de una vez cada 15 s (si la TV vuelve, se reconecta sola).
         val ahora = System.currentTimeMillis()
         if (enlace == Enlace.PERDIDO && ahora - ultimaRevision < 15_000) return
@@ -133,13 +141,45 @@ class EstadoApp(contextoActividad: Context) {
     }
 
     /**
+     * La que elegiste no contestó: se mira por atrás si volvió, y ahí se conecta sola. Solo si nadie atendió: si lo que falta
+     * es tu permiso o el código, insistir no arregla nada. Y si atiende pero no conecta, cada vez se espera más.
+     */
+    private fun mirarSiVolvio() {
+        val t = noContesto ?: return
+        val ahora = System.currentTimeMillis()
+        if (!nadieAtendio || conectandoCon != null || ahora < proximaSola || !revisando.compareAndSet(false, true)) return
+        try {
+            vigia.execute {
+                try {
+                    if (tv.atiende(t.ip, t.puerto) || tv.atiende(t.ip, 5555) || BuscadorTvs.buscar(contexto, segundos = 3, ip = t.ip).isNotEmpty()) enUi {
+                        if (noContesto === t && conectandoCon == null) {
+                            proximaSola = System.currentTimeMillis() + (30_000L shl minOf(vecesSola++, 4))
+                            conectar(t, avisar = false, sola = true)
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Seguirá sin contestar: se mira de nuevo en la próxima vuelta.
+                } finally {
+                    revisando.set(false)
+                }
+            }
+        } catch (e: Exception) {
+            revisando.set(false)
+        }
+    }
+    @Volatile private var nadieAtendio = false
+    private var vecesSola = 0
+    private var proximaSola = 0L
+
+    /**
      * Devuelve true si la TV contesta; si no, intenta reconectar sola. Se llama desde un hilo de fondo.
      * Si no hay forma, deja el aviso de «Se desconectó» y devuelve false.
      */
     private fun tvLista(): Boolean = synchronized(candado) {
         val t = conectada ?: return false
+        val sigue = { conectada?.ip == t.ip }
         // Dos intentos: si la TV está cargada puede tardar, y cortar una conexión sana es peor que esperar.
-        if (tv.responde(6) || tv.responde(8)) {
+        if (tv.responde(6) || (sigue() && tv.responde(8))) {
             if (enlace != Enlace.BIEN) enUi { enlace = Enlace.BIEN }
             return true
         }
@@ -147,16 +187,17 @@ class EstadoApp(contextoActividad: Context) {
         if (tv.isConnected) tv.soltar() // quedó colgada
         // Camino corto: misma IP y mismo puerto, sin volver a leer todo lo de la TV. Es lo que pasa al volver
         // a la app: Android le corta la red a los 5 segundos de salir.
-        val enSeguida = t.puerto > 0 && try { tv.conectarSiHaceFalta(t.ip, t.puerto) } catch (e: Exception) { false }
+        val enSeguida = t.puerto > 0 && try { tv.conectarSiHaceFalta(t.ip, t.puerto, sigue) { enUi { if (sigue()) pidePermiso = true } } } catch (e: Exception) { false }
         if (enSeguida) {
-            enUi { enlace = Enlace.BIEN }
+            enUi { enlace = Enlace.BIEN; pidePermiso = false }
             return true
         }
         val r = try {
-            conectarA(t.ip, t.puerto)
+            conectarA(t.ip, t.puerto, valer = sigue)
         } catch (e: Exception) {
             ""
         }
+        if (!sigue()) return false
         val ok = r.contains("✓")
         Bitacora.anotar(contexto, "▸ Se cortó la conexión con ${t.nombre}\n" + if (ok) "Reconectada sola ✓" else "No se pudo reconectar sola.")
         enUi { enlace = if (ok) Enlace.BIEN else Enlace.PERDIDO }
@@ -266,18 +307,25 @@ class EstadoApp(contextoActividad: Context) {
         conectar(t, avisar = false)
     }
 
-    fun conectar(t: TvGuardada, avisar: Boolean = true) {
+    fun conectar(t: TvGuardada, avisar: Boolean = true, sola: Boolean = false) {
+        if (conectandoCon == t) return
+        if (!sola) { vecesSola = 0; proximaSola = 0 }
         conectandoCon = t
         noContesto = null
+        pidePermiso = false
+        // La que elegís manda: si no contesta, se queda en ella y lo dice. No vuelve callada a la anterior.
+        if (conectada?.ip != t.ip) conectada = null
         trabajo.execute {
-            val r = try { conectarA(t.ip, t.puerto) } catch (e: Exception) { explicarError(e) }
+            val elegida = { conectandoCon === t }
+            val r = try { conectarA(t.ip, t.puerto, PARA_ACEPTAR, elegida) } catch (e: Exception) { explicarError(e) }
             val ok = r.contains("✓")
-            Bitacora.anotar(contexto, "▸ Conectar con ${t.nombre}\n$r")
+            if (elegida()) Bitacora.anotar(contexto, "▸ Conectar con ${t.nombre}\n$r")
             enUi {
-                if (conectandoCon == t) conectandoCon = null
+                if (!elegida()) return@enUi
+                conectandoCon = null
                 if (!ok) {
                     noContesto = t
-                    if (avisar) cartel.avisar(false, r)
+                    if (avisar && !pidePermiso) cartel.avisar(false, r)
                 }
             }
         }
@@ -294,13 +342,25 @@ class EstadoApp(contextoActividad: Context) {
      * De a una conexión por vez (la del vigía y la que pedís vos hacen fila). Así, si tocás otra TV
      * mientras se reconecta la anterior, la que elegiste vos se conecta última y queda.
      */
-    private fun conectarA(hostGuardado: String, puertoGuardado: Int): String =
-        synchronized(candado) { conectarEnFila(hostGuardado, puertoGuardado) }
+    private fun conectarA(hostGuardado: String, puertoGuardado: Int, paraAceptar: Long = 20, valer: () -> Boolean = { true }): String =
+        synchronized(candado) { conectarEnFila(hostGuardado, puertoGuardado, paraAceptar, valer) }
 
-    private fun conectarEnFila(hostGuardado: String, puertoGuardado: Int): String {
+    private fun conectarEnFila(hostGuardado: String, puertoGuardado: Int, paraAceptar: Long, valer: () -> Boolean): String {
         if (hostGuardado.isBlank()) return "Escribí la IP de la tele."
         var host = hostGuardado
         var puerto = puertoGuardado
+        var esperaPermiso = false
+        var sinVincular = false
+        enUi { if (valer()) pidePermiso = false }
+        fun intentar(host: String, puerto: Int): Boolean {
+            if (!valer() || esperaPermiso) return false
+            return try {
+                tv.reconectar(host, puerto, paraAceptar, valer) { esperaPermiso = true; enUi { if (valer()) pidePermiso = true } }
+            } catch (e: Exception) {
+                if (e.message.orEmpty().contains("pairing is required", true)) sinVincular = true
+                false
+            }
+        }
         var ok = puerto > 0 && intentar(host, puerto)
         // Primero la puerta de siempre (5555, sin código): Fire TV y TVs viejas. Si está cerrada
         // se sabe en un instante. Antes se probaba primero la «inalámbrica con código» que el Fire
@@ -309,14 +369,14 @@ class EstadoApp(contextoActividad: Context) {
             ok = intentar(host, 5555)
             if (ok) puerto = 5555
         }
-        if (!ok) {
-            val nuevo = BuscadorTvs.buscar(contexto)[host]
+        if (!ok && valer() && !esperaPermiso) {
+            val nuevo = BuscadorTvs.buscar(contexto, ip = host)[host]
             if (nuevo != null && nuevo != puerto) {
                 puerto = nuevo
                 ok = intentar(host, puerto)
             }
         }
-        if (!ok && puertoGuardado == 5555) {
+        if (!ok && puertoGuardado == 5555 && valer() && !esperaPermiso) {
             // Fire TV / TV vieja: puede que el router le haya dado otra IP. La busco en la red
             // y confirmo que sea la misma (mismo modelo) antes de mover el guardado.
             val guardadas = MisTvs.cargar(contexto)
@@ -335,8 +395,12 @@ class EstadoApp(contextoActividad: Context) {
                 }
             }
         }
-        if (!ok) return "No se pudo conectar. Fijate que la tele esté prendida y con la depuración activada. " +
-            "Si en la tele aparece «¿Permitir depuración?», marcá «Siempre» y aceptá; después probá de nuevo."
+        nadieAtendio = !ok && !esperaPermiso && !(sinVincular && puertoGuardado != 5555)
+        if (!ok) return when {
+            esperaPermiso -> "No se pudo conectar: falta tu permiso en la tele. Cuando pregunte «¿Permitir depuración?», marcá «Permitir siempre» y aceptá."
+            sinVincular && puertoGuardado != 5555 -> "No se pudo conectar: la tele ya no conoce este celular. Agregala de nuevo con el código."
+            else -> "No se pudo conectar. Fijate que la tele esté prendida y con la depuración activada."
+        }
         prefs.edit().putString("ip", host).putString("puerto", puerto.toString()).apply()
         // Una sola pregunta y con tope: antes eran cuatro de hasta un minuto cada una.
         val datos = tv.leerSuave("getprop ro.product.model; getprop ro.build.version.release; df -h /data | tail -n 1", 8)
@@ -346,7 +410,9 @@ class EstadoApp(contextoActividad: Context) {
         val info = if (datos.size < 3) "" else
             "Conectada, ${EstadoArchivos.enCriollo(datos[2].split(Regex("\\s+")).getOrElse(3) { "?" })} libres"
         enUi {
+            if (!valer()) return@enUi
             conectada = guardada
+            pidePermiso = false
             enlace = Enlace.BIEN
             infoConectada = info
             tvs = MisTvs.cargar(contexto)
@@ -354,9 +420,6 @@ class EstadoApp(contextoActividad: Context) {
         }
         return "Conectado a ${guardada.nombre} ✓"
     }
-
-    private fun intentar(host: String, puerto: Int): Boolean =
-        try { tv.reconectar(host, puerto) } catch (e: Exception) { false }
 
     /** Mantener apretada una TV: cambiarle el nombre o sacarla de la lista. */
     fun opcionesTv(t: TvGuardada) {
