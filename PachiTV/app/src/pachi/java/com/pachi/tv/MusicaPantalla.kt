@@ -28,18 +28,25 @@ import kotlin.random.Random
  * sin tapa (Spotify en el Fire Stick no la manda), el nombre del tema se escribe enorme sobre tu fondo.
  * Abajo pone o saca la letra ([Karaoke]) y arriba la ajusta: con letra, el tema se acomoda a la izquierda y la letra corre a la derecha.
  *
+ * Si se lo prende, se mueve al ritmo ([Ritmo]): la tapa late con el bombo y sobre la línea del avance suben y bajan barras.
+ *
  * Para no marcar la tele, todo se corre un poco cada minuto.
  */
 class MusicaPantalla(casa: MainActivity) : Capa(casa) {
 
     private val musica = casa.musica
     private val colores = Colores(casa)
+    private val halo = Halo(casa)
+    private val disco = Disco(casa)
+    private val barras = Barras(casa)
+    private val ritmo = Ritmo(casa)
+    private val ajustes = casa.getSharedPreferences("launcher", Context.MODE_PRIVATE)
     private val dibujo = Dibujo(casa)
     /** La letra va en su propia vista: es lo único que se vuelve a dibujar seguido. */
     private val letra = object : View(casa) {
         override fun onDraw(c: Canvas) = dibujo.dibujarLetra(c)
     }
-    private val todo = android.widget.FrameLayout(casa).apply { addView(dibujo, llenar()); addView(letra, llenar()) }
+    private val todo = android.widget.FrameLayout(casa).apply { addView(halo); addView(disco); addView(dibujo, llenar()); addView(barras); addView(letra, llenar()) }
     private val hora = Hora(casa, 22f, Letra.Tipo.TITULO).apply { alpha = 0.7f; deUnaCapa() }
     private var segundos = 0
     private val alCambiar: () -> Unit = { dibujo.leer() }
@@ -55,16 +62,67 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         }
     }
 
-    /** Un solo reloj para lo que se mueve: 20 veces por segundo la letra, 10 los colores. Quieto o atrás de otra app, casi nada. */
+    /** Un solo reloj para lo que se mueve: 25 veces por segundo el ritmo, 20 la letra, 10 los colores. Quieto o atrás de otra app, casi nada. */
     private val mover = object : Runnable {
         override fun run() {
             val vivo = MainActivity.adelante && musica.sonando && !Motor.quieto
+            val conRitmo = ritmo.andando && !ritmo.mudo
             if (vivo) { colores.mover(); if (dibujo.hayLetra) letra.invalidate() }
-            postDelayed(this, if (!vivo) 500L else if (dibujo.hayLetra) 50L else 100L)
+            if (conRitmo) bailar()
+            postDelayed(this, if (!vivo) 500L else if (conRitmo) 40L else if (dibujo.hayLetra) 50L else 100L)
         }
     }
 
+    private var ultimoPaso = 0L
+
+    /** Un paso al ritmo. La tapa, el halo y los colores solo se agrandan o se aclaran; lo único que se dibuja son las barras. */
+    private fun bailar() {
+        val ahora = SystemClock.uptimeMillis()
+        ritmo.avanzar(((ahora - ultimoPaso) / 1000f).coerceIn(0.01f, 0.1f))
+        ultimoPaso = ahora
+        val g = ritmo.golpe
+        disco.latir(1 + 0.035f * g)
+        halo.latir(g)
+        colores.alpha = 0.78f + 0.22f * g
+        barras.invalidate()
+    }
+
+    private fun quieta() {
+        ritmo.parar()
+        disco.latir(1f)
+        halo.latir(0f)
+        colores.alpha = 1f
+        barras.invalidate()
+    }
+
+    private val conRitmo get() = ajustes.getBoolean(CON_RITMO, false) && Ritmo.permitido(casa)
+
+    private fun alternarRitmo() {
+        if (conRitmo) {
+            ajustes.edit().putBoolean(CON_RITMO, false).apply()
+            quieta()
+        } else {
+            ajustes.edit().putBoolean(CON_RITMO, true).apply()
+            if (!Ritmo.permitido(casa)) return casa.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), PEDIDO_RITMO)
+            if (!ritmo.arrancar()) casa.avisos.decir("Esta tele no deja seguir el ritmo", R.drawable.i_aviso)
+        }
+        dibujo.refrescarPanel()
+    }
+
+    /** La persona contestó el cartel del permiso de audio. */
+    fun contestaronPermiso() {
+        if (!Ritmo.permitido(casa)) casa.avisos.decir("Sin ese permiso no puedo seguir el ritmo", R.drawable.i_info)
+        else if (!ritmo.arrancar()) casa.avisos.decir("Esta tele no deja seguir el ritmo", R.drawable.i_aviso)
+        dibujo.refrescarPanel()
+    }
+
     init {
+        // Los números de la hora se pasan apenas de su lugar: que no los recorte.
+        clipChildren = false
+        todo.clipChildren = false
+        disco.medir(dp(LADO), dp(LADO))
+        halo.medir(dp(LADO) * 2, dp(LADO) * 2)
+        barras.medir(resources.displayMetrics.widthPixels - dp(192), dp(ALTO_BARRAS))
         addView(colores)
         addView(todo, llenar())
         addView(hora)
@@ -91,6 +149,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
     override fun alAbrir() {
         dibujo.avisar()
         musica.alCambiar += alCambiar
+        if (conRitmo) ritmo.arrancar()
         post(tic)
         post(mover)
     }
@@ -99,6 +158,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         musica.alCambiar -= alCambiar
         removeCallbacks(tic)
         removeCallbacks(mover)
+        quieta()
     }
 
     override fun marcar(saltar: Boolean) = casa.linea.apagar()
@@ -108,14 +168,14 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             KeyEvent.KEYCODE_DPAD_LEFT -> { musica.anterior(); dibujo.pulsar(0) }
             KeyEvent.KEYCODE_DPAD_RIGHT -> { musica.siguiente(); dibujo.pulsar(2) }
             KeyEvent.KEYCODE_DPAD_DOWN -> dibujo.alternarLetra()
-            KeyEvent.KEYCODE_DPAD_UP -> if (!dibujo.ajustar()) casa.sacar(this)
+            KeyEvent.KEYCODE_DPAD_UP -> dibujo.ajustar()
             else -> casa.sacar(this)
         }
         return true
     }
 
     override fun ok() { musica.alternar(); dibujo.pulsar(1) }
-    override fun larga() = dibujo.ajustar()
+    override fun larga(): Boolean { dibujo.ajustar(); return true }
     override fun otra(codigo: Int): Boolean { casa.sacar(this); return true }
 
     /** Los colores de la tapa, que van y vienen despacito. Al moverse no se vuelve a dibujar: la tele solo la corre. */
@@ -131,6 +191,103 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         override fun onDraw(c: Canvas) { imagen?.let { c.drawBitmap(it, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), pintura) } }
     }
 
+    /** Una vista de tamaño fijo que se lleva a su lugar sin volver a dibujarla. */
+    private abstract inner class Movil(c: Context) : View(c) {
+        private var ancho = 0
+        private var alto = 0
+        fun medir(w: Int, h: Int) { ancho = w; alto = h }
+        private var puesto: List<Any?> = emptyList()
+        /** El lugar se decide mientras [Dibujo] se dibuja: el cambio se hace recién después, porque en el medio la tele lo perdería. */
+        protected fun acomodar(vararg lugar: Any?, hacer: () -> Unit) {
+            val l = lugar.toList()
+            if (l == puesto) return
+            puesto = l
+            post { if (puesto == l) { hacer(); invalidate() } }
+        }
+        override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(ancho, alto)
+        override fun hasOverlappingRendering() = false
+    }
+
+    /** La tapa. */
+    private inner class Disco(c: Context) : Movil(c) {
+        private val pintura = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        private var tapa: Bitmap? = null
+        private var tamano = 1f
+        private var latido = 1f
+        fun poner(t: Bitmap?, x: Float, y: Float, lado: Float) = acomodar(t, x, y, lado) {
+            tapa = t
+            pintura.shader = null
+            val total = dp(LADO).toFloat()
+            tamano = lado / total
+            translationX = x - (total - lado) / 2
+            translationY = y - (total - lado) / 2
+            latir(latido)
+        }
+        fun latir(f: Float) { latido = f; scaleX = tamano * f; scaleY = tamano * f }
+        override fun onDraw(c: Canvas) {
+            val t = tapa ?: return
+            val w = width.toFloat()
+            if (pintura.shader == null) pintura.shader = BitmapShader(t, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                val e = w / min(t.width, t.height)
+                setLocalMatrix(Matrix().apply { setScale(e, e); postTranslate((w - t.width * e) / 2, (w - t.height * e) / 2) })
+            }
+            c.drawRoundRect(0f, 0f, w, w, dp(16f), dp(16f), pintura)
+        }
+    }
+
+    /** La luz que sale de atrás de la tapa con cada golpe. */
+    private inner class Halo(c: Context) : Movil(c) {
+        private val pintura = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var tamano = 1f
+        private var hay = false
+        init { alpha = 0f }
+        fun poner(cx: Float, cy: Float, lado: Float, si: Boolean) = acomodar(cx, cy, lado, si) {
+            hay = si
+            tamano = lado / dp(LADO)
+            translationX = cx - dp(LADO)
+            translationY = cy - dp(LADO)
+        }
+        fun latir(g: Float) {
+            alpha = if (hay) 0.6f * g else 0f
+            scaleX = tamano * (0.9f + 0.1f * g)
+            scaleY = scaleX
+        }
+        override fun onDraw(c: Canvas) {
+            val r = width / 2f
+            val luz = Fondo.actual.luz
+            pintura.shader = android.graphics.RadialGradient(r, r, r, intArrayOf(conAlfa(luz[1], 0.9f), conAlfa(luz[1], 0.55f), 0), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+            c.drawCircle(r, r, r, pintura)
+        }
+    }
+
+    /** Las barras del sonido, paradas sobre la línea del avance. */
+    private inner class Barras(c: Context) : Movil(c) {
+        private val pintura = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var largo = 0f
+        private var alto = 0f
+        fun poner(x: Float, y: Float, largo: Float, alto: Float) = acomodar(x, y, largo, alto) {
+            translationX = x
+            translationY = y - dp(ALTO_BARRAS)
+            this.largo = largo
+            this.alto = alto
+            val luz = Fondo.actual.luz
+            pintura.shader = LinearGradient(0f, 0f, max(1f, largo), 0f, intArrayOf(luz[luz.size / 2], luz[luz.size / 3], luz[1], luz[0]), null, Shader.TileMode.CLAMP)
+            pintura.alpha = 215
+        }
+        override fun onDraw(c: Canvas) {
+            if (!ritmo.andando || largo <= 0f) return
+            val paso = largo / Ritmo.CUANTAS
+            val ancho = paso * 0.56f
+            val piso = height.toFloat()
+            for (i in 0 until Ritmo.CUANTAS) {
+                val h = ritmo.barras[i] * alto
+                if (h < 1f) continue
+                val x = i * paso + (paso - ancho) / 2
+                c.drawRoundRect(x, piso - h, x + ancho, piso, ancho / 2, ancho / 2, pintura)
+            }
+        }
+    }
+
     private inner class Dibujo(c: Context) : View(c) {
         private var titulo = ""
         private var artista = ""
@@ -140,7 +297,6 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         private val letraTiempo = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Letra.de(c, Letra.Tipo.MEDIO); color = Tono.TENUE; textSize = dp(14f) }
         private val letraCanto = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Letra.de(c, Letra.Tipo.TITULO); color = Tono.TEXTO; textSize = dp(28f) }
         private val pincel = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val pinturaTapa = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
         private val linea = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeWidth = dp(3f) }
         private val brillo = Paint(Paint.ANTI_ALIAS_FLAG)
         private val controles = arrayOf(R.drawable.i_anterior_lleno, R.drawable.i_pausa_lleno, R.drawable.i_siguiente_lleno, R.drawable.i_play_lleno).map { c.getDrawable(it)!!.mutate() }
@@ -153,7 +309,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         private var armadoPara: List<Any?> = emptyList()
 
         // ---------- La letra ----------
-        private var conLetra = casa.getSharedPreferences("launcher", Context.MODE_PRIVATE).getBoolean(VER_LETRA, true)
+        private var conLetra = ajustes.getBoolean(VER_LETRA, true)
         private var hallada: Karaoke.Letra? = null
         private var canto: List<Karaoke.Renglon> = emptyList()
         private var paso = 75f
@@ -180,7 +336,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
 
         fun alternarLetra() {
             conLetra = !conLetra
-            casa.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().putBoolean(VER_LETRA, conLetra).apply()
+            ajustes.edit().putBoolean(VER_LETRA, conLetra).apply()
             if (conLetra && sinRed) pedida = null
             actual = -2
             cambio.poner(0f)
@@ -218,32 +374,35 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             actual = -2
         }
 
-        /** El panel para acomodar la letra de este tema. Se ve al costado, con la letra andando. false si no hay letra a la vista. */
-        fun ajustar(): Boolean {
-            if (!hayLetra) return false
-            var menu: Opciones? = null
-            fun hacer(que: (Karaoke.Letra) -> Unit) { hallada?.let { que(it); menu?.actualizar(opciones { q -> hacer(q) }) } }
+        private var panel: Opciones? = null
+        fun refrescarPanel() { panel?.let { if (casa.arribaDeTodo(it)) it.actualizar(opciones()) } }
+        private fun hacer(que: (Karaoke.Letra) -> Unit) { hallada?.let(que); refrescarPanel() }
+
+        /** El panel de esta pantalla: el ritmo y la letra de este tema. Se abre al costado, con la música andando. */
+        fun ajustar() {
             val x = width - dp(64f) - dp(ANCHO_LETRA)
-            menu = Opciones(casa, RectF(x - dp(16f), dp(76f), width - dp(40f), height - dp(40f)), "Ajustar la letra", opciones { hacer(it) }, "Queda guardado para este tema.", ancho = 320)
-            casa.poner(menu)
-            return true
+            val p = Opciones(casa, RectF(x - dp(16f), dp(76f), width - dp(40f), height - dp(40f)), "Ajustar esta pantalla", opciones(), if (hayLetra) "Lo que le cambies a la letra queda guardado para este tema." else null, ancho = 320)
+            panel = p
+            casa.poner(p)
         }
 
-        private fun opciones(hacer: ((Karaoke.Letra) -> Unit) -> Unit): List<Opcion> {
-            val l = hallada ?: return emptyList()
+        private fun opciones(): List<Opcion> {
+            val baile = Opcion("Moverse al ritmo", R.drawable.i_musica, if (!conRitmo) "No" else if (ritmo.mudo) "No llega sonido" else "Sí", queda = true) { alternarRitmo() }
+            val l = hallada?.takeIf { hayLetra } ?: return listOf(baile)
             val s = String.format(java.util.Locale("es", "AR"), "%.1f s", abs(l.corrida) / 1000f)
             return listOfNotNull(
-                Opcion("Va atrasada: adelantarla", R.drawable.i_adelante, if (l.corrida > 0) "+$s" else null, queda = true) { hacer { it.correr(500) } },
-                Opcion("Va adelantada: atrasarla", R.drawable.i_reloj, if (l.corrida < 0) "−$s" else null, queda = true) { hacer { it.correr(-500) } },
+                baile,
+                Opcion("Letra atrasada: adelantarla", R.drawable.i_adelante, if (l.corrida > 0) "+$s" else null, queda = true) { hacer { it.correr(500) } },
+                Opcion("Letra adelantada: atrasarla", R.drawable.i_reloj, if (l.corrida < 0) "−$s" else null, queda = true) { hacer { it.correr(-500) } },
                 if (l.versiones.size > 1) Opcion("Probar otra letra", R.drawable.i_reiniciar, "${l.cual + 1} de ${l.versiones.size}", queda = true) { hacer { it.otra(); armarCanto() } } else null,
-                Opcion("Dejarla como vino", R.drawable.i_check, queda = true) { hacer { it.correr(0) } },
+                Opcion("Dejar la letra como vino", R.drawable.i_check, queda = true) { hacer { it.correr(0) } },
             )
         }
 
         private fun pista() = when {
-            !conLetra -> "Abajo: poner la letra"
+            !conLetra -> "Abajo: poner la letra. Arriba: más opciones"
             canto.isNotEmpty() && musica.posicion() == null -> "La app no dice por dónde va el tema"
-            canto.isNotEmpty() -> "Abajo: sacar la letra. Arriba: ajustarla"
+            canto.isNotEmpty() -> "Abajo: sacar la letra. Arriba: más opciones"
             buscando -> "Buscando la letra…"
             sinRed -> "No pude buscar la letra"
             else -> "No encontré la letra de este tema"
@@ -341,10 +500,10 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             var izq = dp(96f)
             val t = tapa
             if (t != null) {
-                val lado = dp(296f)
-                disco(c, t, izq, (h - lado) / 2 - dp(8f), lado)
+                val lado = dp(LADO).toFloat()
+                disco(t, izq, (h - lado) / 2 - dp(8f), lado)
                 izq += lado + dp(48f)
-            }
+            } else disco(null, 0f, 0f, 0f)
             letraArtista.textSize = dp(21f)
             val s = nombre(der - izq, if (t != null) 4 else 3, if (t != null) floatArrayOf(46f, 40f, 34f, 29f, 25f, 22f) else floatArrayOf(84f, 72f, 62f, 52f, 44f, 36f, 30f))
             val alto = s.height + dp(12f) + letraArtista.textSize + if (musica.progreso() != null) dp(64f) else dp(24f)
@@ -361,16 +520,14 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             val alto = s.height + dp(8f) + letraArtista.textSize + if (musica.progreso() != null) dp(56f) else dp(24f)
             val lado = if (t != null) dp(208f) else 0f
             var y = (h - alto - lado - if (t != null) dp(20f) else 0f) / 2
-            if (t != null) { disco(c, t, izq, y, lado); y += lado + dp(20f) }
+            disco(t, izq, y, lado)
+            if (t != null) y += lado + dp(20f)
             datos(c, s, izq, der, y, q, dp(34f))
         }
 
-        private fun disco(c: Canvas, t: Bitmap, x: Float, y: Float, lado: Float) {
-            val e = lado / min(t.width, t.height)
-            pinturaTapa.shader = BitmapShader(t, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                setLocalMatrix(Matrix().apply { setScale(e, e); postTranslate(x + (lado - t.width * e) / 2, y + (lado - t.height * e) / 2) })
-            }
-            c.drawRoundRect(x, y, x + lado, y + lado, dp(16f), dp(16f), pinturaTapa)
+        private fun disco(t: Bitmap?, x: Float, y: Float, lado: Float) {
+            disco.poner(t, x, y, lado)
+            halo.poner(x + lado / 2, y + lado / 2, lado, t != null)
         }
 
         /** Nombre, artista y avance, desde [arriba]. */
@@ -389,8 +546,10 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             c.drawText(a, 0, a.length, izq + (1 - q) * dp(38f), y, letraArtista)
 
             // El avance: la línea de Ziota.
+            if (p == null) barras.poner(izq, y + hueco, der - izq, hueco * 0.62f)
             if (p != null) {
                 y += hueco
+                barras.poner(izq, y - dp(3f), der - izq, hueco * 0.62f)
                 val f = (p.first / p.second.toFloat()).coerceIn(0f, 1f)
                 pincel.shader = null
                 pincel.color = 0x2EFFFFFF
@@ -473,11 +632,15 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         private fun minutos(ms: Long) = "${ms / 60000}:${(ms / 1000 % 60).toString().padStart(2, '0')}"
     }
 
-    private companion object {
-        const val VER_LETRA = "musica_letra"
+    companion object {
+        const val PEDIDO_RITMO = 9
+        private const val CON_RITMO = "musica_ritmo"
+        private const val LADO = 296
+        private const val ALTO_BARRAS = 36
+        private const val VER_LETRA = "musica_letra"
         /** Se prende apenas antes de que se cante, para llegar a leerla. */
-        const val ANTES = 250L
-        const val ANCHO_COSTADO = 272f
-        const val ANCHO_LETRA = 500
+        private const val ANTES = 250L
+        private const val ANCHO_COSTADO = 272f
+        private const val ANCHO_LETRA = 500
     }
 }

@@ -305,6 +305,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onRequestPermissionsResult(pedido: Int, permisos: Array<out String>, resultado: IntArray) {
         if (pedido == Sistema.PEDIDO_BLUETOOTH) sistema.irABluetooth()
+        if (pedido == MusicaPantalla.PEDIDO_RITMO) capas.firstNotNullOfOrNull { it as? MusicaPantalla }?.contestaronPermiso()
     }
 
     // ---------- Música en pantalla ----------

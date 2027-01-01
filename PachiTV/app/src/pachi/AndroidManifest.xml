@@ -9,6 +9,10 @@
     <!-- Para actualizarse desde GitHub (Actualizar.kt); desde Android 12, sin preguntar cada vez -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Para que la pantalla de música se mueva al ritmo (Ritmo.kt): Android pide el permiso de audio para leer qué tan fuerte suena. No usa el micrófono. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application>
         <receiver android:name=".ReceptorInstalacion" android:exported="false" />
         <!-- Le pasa a la app del celular los nombres y dibujos de las apps. Solo contesta a la consola de adb. -->
