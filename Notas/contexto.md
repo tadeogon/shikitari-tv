@@ -5,7 +5,7 @@ Actualizado: 2026-12-31
 ## Equipos y versiones
 | Equipo | Dirección adb | Versión |
 |---|---|---|
-| Fire Stick | 192.168.100.71:5555 (la dirección cambia: antes .68) | Ziota 2.0.18, Shikitari TV 1.5 |
+| Fire Stick | 192.168.100.71:5555 (la dirección cambia: antes .68) | Ziota 2.0.19, Shikitari TV 1.5 |
 | Chromecast (Android 14) | adb-23161HFDD5CD6T-GRh2rO._adb-tls-connect._tcp (192.168.100.2) | Ziota 2.0.17, Shikitari TV 1.5 (vinculado de nuevo el 31/12/2026; el puerto cambia, buscarlo con `adb mdns services`) |
 | Celular Samsung | adb-R5CY5520NLJ-WguLmn._adb-tls-connect._tcp (192.168.100.77, cambia) | App instalador 5.1.1 |
 | Tele Samsung QN65Q6F | 192.168.100.67 (puertos 8001/8002) | volumen por Wi-Fi |
