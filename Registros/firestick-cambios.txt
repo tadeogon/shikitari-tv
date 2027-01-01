@@ -452,3 +452,9 @@ PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes
 PERMISO   Chromecast: Tade aceptó con el control el permiso de audio (RECORD_AUDIO) para «Moverse al ritmo». En el Fire Stick no está dado
 PRUEBA    Chromecast: las barras cambian con la música, no se ve el punto verde del micrófono en las capturas, la letra sigue y la hora ya no sale recortada
 MEDICION  Chromecast con el ritmo prendido, dos tramos de 12 s: 37 y 40 % de un núcleo, 31 y 35 cuadros por segundo, 43 y 44 % tarde. Con el ritmo apagado no se midió
+
+== 2027-01-01, 13:39: Ziota 2.0.21 en las dos teles (las barras del ritmo marcan el avance)
+INSTALADA com.pachi.tv 2.0.21 (versionCode 78) en Fire Stick y Chromecast, 13:39 -> Success (estaba la 2.0.20). Compilada con -m speed
+PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados
+PRUEBA    Chromecast con música: las barras no tocan el artista ni los tiempos y el avance coincide (0:29 de 3:23, entre la cuarta y la quinta de 32)
+MEDICION  Chromecast con ritmo y letra, un tramo de 12 s: 44 % de un núcleo, 33 cuadros por segundo, 51 % tarde (mitad en 22 ms, 90 % en 26 ms)
