@@ -4,14 +4,11 @@
     <!-- Para que la orden de «prendé la computadora» llegue aunque la tele esté en reposo (Voz.kt) -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-<<<<<<< HEAD
     <!-- Para escuchar los avisos de los aparatos de la casa (TuyaLocal.kt) -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-=======
     <!-- Para actualizarse desde GitHub (Actualizar.kt); desde Android 12, sin preguntar cada vez -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
->>>>>>> origin/claude/project-thread-4j2859
     <application>
         <receiver android:name=".ReceptorInstalacion" android:exported="false" />
         <!-- Le pasa a la app del celular los nombres y dibujos de las apps. Solo contesta a la consola de adb. -->

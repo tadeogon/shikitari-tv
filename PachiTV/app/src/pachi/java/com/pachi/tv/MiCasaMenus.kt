@@ -211,9 +211,9 @@ class PantallaQr(casa: MainActivity, private val pase: String, private val usuar
     override fun marcar(saltar: Boolean) = casa.linea.apagar()
 
     companion object {
-        /** Pregunta cada 2 segundos si ya lo escanearon. false si pasaron 3 minutos o [sigue] dice que no. */
+        /** Pregunta cada 2 segundos si ya lo escanearon. false si pasaron 5 minutos o [sigue] dice que no. */
         fun esperarQr(c: android.content.Context, pase: String, usuario: String, sigue: () -> Boolean): Boolean {
-            val fin = System.currentTimeMillis() + 180_000
+            val fin = System.currentTimeMillis() + 300_000
             while (sigue() && System.currentTimeMillis() < fin) {
                 if (try { TuyaNube.escaneado(c, pase, usuario) } catch (e: Exception) { false }) return true
                 Thread.sleep(2_000)
