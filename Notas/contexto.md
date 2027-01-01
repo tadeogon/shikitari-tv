@@ -5,8 +5,8 @@ Actualizado: 2026-12-31
 ## Equipos y versiones
 | Equipo | Dirección adb | Versión |
 |---|---|---|
-| Fire Stick | 192.168.100.71:5555 (la dirección cambia: antes .68) | Ziota 2.0.11, Shikitari TV 1.5 |
-| Chromecast (Android 14) | adb-23161HFDD5CD6T-GRh2rO._adb-tls-connect._tcp (192.168.100.2) | Ziota 2.0.11, Shikitari TV 1.5 (vinculado de nuevo el 31/12/2026; el puerto cambia, buscarlo con `adb mdns services`) |
+| Fire Stick | 192.168.100.71:5555 (la dirección cambia: antes .68) | Ziota 2.0.12, Shikitari TV 1.5 |
+| Chromecast (Android 14) | adb-23161HFDD5CD6T-GRh2rO._adb-tls-connect._tcp (192.168.100.2) | Ziota 2.0.12, Shikitari TV 1.5 (vinculado de nuevo el 31/12/2026; el puerto cambia, buscarlo con `adb mdns services`) |
 | Celular Samsung | adb-R5CY5520NLJ-WguLmn._adb-tls-connect._tcp (192.168.100.77, cambia) | App instalador 5.1.1 |
 | Tele Samsung QN65Q6F | 192.168.100.67 (puertos 8001/8002) | volumen por Wi-Fi |
 
@@ -47,6 +47,7 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 - Necesita el botón Inicio de Ziota activado: ese servicio la mantiene viva. Se ve cómo está con `content call --uri content://com.pachi.tv.puente --method voz`.
 - Falta medir en una tele de verdad: que el aviso llegue con la tele en reposo.
 - Apagar (Ziota 2.0.11, Instalador 5.1.1): `Apagar.kt` manda la orden por ntfy.sh al programita de WoL Puente que está en cada PC (carpeta `pc` de ese proyecto, `Instalar.cmd` como administrador). La clave es el código de apagado de cada PC: se carga en el celular y viaja a la tele. Windows avisa y se apaga a los 30 segundos.
+<<<<<<< HEAD
 
 ## Mi casa (Ziota 2.0.13)
 - Centro de control > **Mi casa**: foco y enchufes de Smart Life, y botones del BroadLink RM mini 3.
@@ -57,3 +58,6 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 - El termotanque (y lo que caliente, por el nombre) pide confirmación.
 - Desde la consola: `vincular`, `casa` y `casaPoner` en `Puente.kt`.
 - BroadLink: los botones aprendidos quedan en cada tele. En su app tiene que estar apagado «Bloquear dispositivo».
+=======
+- Actualizarse solas (Ziota 2.0.12, Instalador 5.1.2): `Actualizar.kt` mira el `version.json` de la última publicación de GitHub cada 6 horas. Android solo la acepta con la firma de siempre. Desde Android 12 no pregunta; en el Fire Stick (Android 11) sale el cartel del sistema. Cómo publicar: `COMPILAR.md`.
+>>>>>>> origin/claude/project-thread-4j2859

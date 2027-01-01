@@ -46,6 +46,7 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Protector.kt`, `Dormir.kt`, `Arranque.kt`, `Despegue.kt` | Protector, temporizador, presentación al prender y salto al abrir una app |
 | `Apps.kt`, `Sistema.kt`, `Guardado.kt` | Lista de apps y su orden, datos de la tele, lo que se guarda |
 | `InicioService.kt` | Botón Inicio del control: trae a Ziota antes de que se vea la pantalla de Google o Amazon. También los botones remapeados |
+| `Actualizar.kt` | Ziota se actualiza desde GitHub: mira si hay versión nueva, la baja y la instala. **Está igual en el instalador del celular: si se toca uno, tocar el otro** |
 | `Apagar.kt` | Apagar una PC: le manda la orden por ntfy.sh al programita de WoL Puente (código de apagado) |
 | `Voz.kt` | «Ok Google, prendé la computadora»: escucha a Sinric Pro y llama a `Pcs.kt` |
 | `Puente.kt`, `Mando.kt` | Para el celular: nombres y dibujos de las apps, las teclas por el camino rápido, y destrabar el enlace directo de Wi-Fi con el celular |
@@ -67,6 +68,7 @@ Lleva los APK de Ziota/Solari adentro en `app/src/main/assets/`. Cómo se ve y p
 | `AccionesTv.kt` | Lo que la app hace en la tele (listas de limpieza). **No modificar.** |
 | `ConexionTv.kt` | Conexión adb inalámbrica con la tele |
 | `../../../io/github/muntashirakon/adb/Canales.kt` | Arreglo de la librería de adb: que ninguna espera sea eterna |
+| `Actualizar.kt` | La app del celular se actualiza desde GitHub (igual al de Ziota; el cartel está en `ui/EstadoApp.kt`) |
 | `MisTvs.kt` | Teles guardadas, y buscarlas en el Wi-Fi |
 | `SamsungTv.kt` | Volumen de la tele Samsung por Wi-Fi |
 | `AyudaClaude.kt` | Ayuda con Claude (consulta la tele por adb) |
@@ -108,7 +110,8 @@ Código: `MiLauncherTV/app/src/main/java/com/milauncher/tv/` (`MainActivity.kt`,
 | `Fire Stick/`, `Xiaomi Stick/` | LEEME, lista original de apps y `.bat` para restaurar |
 | `Samsung Q6F – pasos.md` | Pasos de la tele Samsung |
 | `LEEME.md` | Historia del proyecto (Chromecast, Shikitari TV) |
-| `COMPILAR.md` | Cómo compilar |
+| `COMPILAR.md` | Cómo compilar y cómo publicar una versión |
+| `publicar/publicar.ps1` | Publica una versión en GitHub para que las apps se actualicen solas |
 | `docs/DISENO.md` | Cómo se ven Ziota y la app del celular, y las licencias de letras e íconos |
 
 ## No abrir salvo que se pida

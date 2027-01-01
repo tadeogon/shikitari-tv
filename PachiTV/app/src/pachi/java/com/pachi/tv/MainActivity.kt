@@ -200,6 +200,48 @@ class MainActivity : Activity() {
     private fun traer() {
         Clima.actualizar(this) { inicio.ponerClima(it) }
         if (arrancado && presentacion == null) buscarRecomendacion()
+        Actualizar.revisar(this) { _, n -> if (n != null) ofrecerVersion() }
+        ofrecerVersion()
+    }
+
+    // ---------- Versión nueva de Ziota ----------
+
+    /** Ofrece la versión nueva una sola vez, y solo si la persona está quieta en el Inicio. Después queda en el menú. */
+    private fun ofrecerVersion() {
+        if (!adelante || !arrancado || presentacion != null || capas.isNotEmpty() || inicio.moviendo) return
+        if (SystemClock.uptimeMillis() - ultimaTecla < 4000) return
+        val n = Actualizar.guardada(this) ?: return
+        if (Actualizar.ofrecer(this, n)) preguntarVersion(n)
+    }
+
+    fun preguntarVersion(n: Actualizar.Nueva) = poner(Opciones(this, null, "Ziota ${n.version}", listOf(
+        Opcion("Actualizar ahora", R.drawable.i_reiniciar) { actualizarZiota(n) },
+        Opcion("Más tarde", R.drawable.i_reloj) { avisos.decir("La tenés en el menú cuando quieras", R.drawable.i_info) },
+    ), n.novedades.ifBlank { "Hay una versión nueva. Tus favoritas y ajustes quedan como están." }))
+
+    private fun actualizarZiota(n: Actualizar.Nueva) {
+        avisos.fijar("Bajando Ziota ${n.version}…", R.drawable.i_reiniciar)
+        Actualizar.instalar(this, n, avance = {
+            if (!isDestroyed) avisos.fijar(if (it < 100) "Bajando Ziota ${n.version}… $it %" else "Instalando. Ziota se cierra y vuelve sola.", R.drawable.i_reiniciar)
+        }, falla = {
+            if (!isDestroyed) { avisos.soltar(); avisos.decir(it, R.drawable.i_aviso) }
+        })
+    }
+
+    /** Desde Ajustes: mira ya mismo y cuenta qué encontró. */
+    fun buscarVersion() {
+        avisos.fijar("Buscando una versión nueva…", R.drawable.i_reiniciar)
+        Actualizar.revisar(this, pide = true) { estado, n ->
+            if (isDestroyed) return@revisar
+            avisos.soltar()
+            (capas.lastOrNull() as? Ajustes)?.refrescar()
+            if (n != null) return@revisar preguntarVersion(n)
+            avisos.decir(when (estado) {
+                Actualizar.Estado.SIN_INTERNET -> "No se pudo mirar. Revisá internet."
+                Actualizar.Estado.SIN_PUBLICAR -> "Todavía no hay versiones publicadas"
+                else -> "Ya tenés la última versión"
+            }, if (estado == Actualizar.Estado.SIN_INTERNET) R.drawable.i_aviso else R.drawable.i_check)
+        }
     }
 
     private val appsCambiaron = object : BroadcastReceiver() {
@@ -325,7 +367,9 @@ class MainActivity : Activity() {
         secciones += "" to "Inicio"
         // Los juegos no van en el menú: están igual en el Inicio, bajando.
         Categoria.values().filter { it != Categoria.JUEGOS && Apps.de(this, it).isNotEmpty() }.forEach { secciones += it.name to it.titulo }
-        poner(Menu(this, secciones, inicio.seccionElegida(), listOf(
+        val nueva = Actualizar.guardada(this)?.let { n -> Opcion("Actualizar Ziota", R.drawable.i_reiniciar) { preguntarVersion(n) } }
+        poner(Menu(this, secciones, inicio.seccionElegida(), listOfNotNull(
+            nueva,
             Opcion("Centro de control", R.drawable.i_control) { abrirCentro() },
             Opcion("Mi casa", R.drawable.i_casa) { MiCasaMenus(this, null).abrir() },
             Opcion("Computadoras", R.drawable.i_pc) { menuPcs(null) },
@@ -358,6 +402,7 @@ class MainActivity : Activity() {
     private var okApretado = false
     private var fueLarga = false
     private var ultimoPaso = 0L
+    private var ultimaTecla = 0L
     private val mantenido = Runnable {
         fueLarga = true
         apretar(false)
@@ -367,6 +412,7 @@ class MainActivity : Activity() {
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         val baja = e.action == KeyEvent.ACTION_DOWN
         if (baja) presentacion?.terminar()
+        ultimaTecla = SystemClock.uptimeMillis()
         esperarQuieto()
         // Mientras una app se abre, los botones ya son para ella (salvo Atrás, que se arrepiente).
         if (despegue.volando && e.keyCode != KeyEvent.KEYCODE_BACK) return e.keyCode in FLECHAS_Y_OK || super.dispatchKeyEvent(e)

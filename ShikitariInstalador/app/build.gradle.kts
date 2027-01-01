@@ -12,8 +12,8 @@ android {
         applicationId = "com.shikitari.instalador.nuevo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 40
-        versionName = "5.1.1"
+        versionCode = 41
+        versionName = "5.1.2"
     }
 
     buildTypes {

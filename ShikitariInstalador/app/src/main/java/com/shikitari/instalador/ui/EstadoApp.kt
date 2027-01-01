@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.shikitari.instalador.AccionesTv
+import com.shikitari.instalador.Actualizar
 import com.shikitari.instalador.AyudaClaude
 import com.shikitari.instalador.Bitacora
 import com.shikitari.instalador.BuscadorTvs
@@ -482,6 +483,46 @@ class EstadoApp(contextoActividad: Context) {
         }
     }
 
+    // ---------- Versión nueva de esta app ----------
+
+    /** La versión nueva que está publicada en GitHub, si hay. */
+    var nueva by mutableStateOf(Actualizar.guardada(contexto))
+        private set
+
+    /** Al abrir la app: mira cada tanto y, si apareció una versión nueva, la ofrece una sola vez. */
+    fun mirarVersion() {
+        nueva = Actualizar.guardada(contexto)
+        nueva?.let { if (Actualizar.ofrecer(contexto, it)) preguntarVersion(it) }
+        Actualizar.revisar(contexto) { _, n ->
+            if (n == null) return@revisar
+            nueva = n
+            if (Actualizar.ofrecer(contexto, n)) preguntarVersion(n)
+        }
+    }
+
+    /** Desde la pestaña Más: mira ya mismo y cuenta qué encontró. */
+    fun buscarVersion() {
+        cartel.trabajando("Buscando una versión nueva")
+        Actualizar.revisar(contexto, pide = true) { estado, n ->
+            cartel.cerrar()
+            nueva = n ?: Actualizar.guardada(contexto)
+            if (n != null) return@revisar preguntarVersion(n)
+            cartel.avisar(estado != Actualizar.Estado.SIN_INTERNET, when (estado) {
+                Actualizar.Estado.SIN_INTERNET -> "No se pudo mirar. Revisá internet."
+                Actualizar.Estado.SIN_PUBLICAR -> "Todavía no hay versiones publicadas."
+                else -> "Ya tenés la última versión."
+            })
+        }
+    }
+
+    private fun preguntarVersion(n: Actualizar.Nueva) {
+        dialogos.confirmacion = ConfirmacionPedida("Shikitari ${n.version}", n.novedades.ifBlank { "Hay una versión nueva de esta app. Tus teles y ajustes quedan como están." }, "Actualizar", no = "Más tarde") { si ->
+            if (!si) return@ConfirmacionPedida
+            cartel.trabajando("Bajando la ${n.version}")
+            Actualizar.instalar(contexto, n, avance = { cartel.trabajando(if (it < 100) "Bajando la ${n.version}: $it %" else "Instalando. La app se cierra sola; después volvé a abrirla.") }, falla = { cartel.avisar(false, it) })
+        }
+    }
+
     // ---------- Pantallas de inicio: versión y puesta a punto ----------
 
     /**
@@ -500,9 +541,12 @@ class EstadoApp(contextoActividad: Context) {
      */
     private fun darRegistro() = tv.leerSuave("[ \"$(getprop ro.product.manufacturer)\" = Amazon ] && pm grant ${AccionesTv.PACHI.paquete} android.permission.READ_LOGS", 10)
 
+    /** Para que Ziota se pueda actualizar sola desde la tele, sin que haya que buscar el permiso en los ajustes. */
+    private fun dejarActualizarse() = tv.leerSuave("appops set ${AccionesTv.PACHI.paquete} REQUEST_INSTALL_PACKAGES allow", 10)
+
     fun todoZiota(): String {
         darRegistro()
-        return listOf(acciones.instalarModelo(AccionesTv.PACHI), acciones.prepararModelo(AccionesTv.PACHI), inicioZiota()).joinToString("\n")
+        return listOf(acciones.instalarModelo(AccionesTv.PACHI), acciones.prepararModelo(AccionesTv.PACHI), inicioZiota()).also { dejarActualizarse() }.joinToString("\n")
     }
 
     /** El botón Inicio abre Ziota. */
