@@ -165,6 +165,9 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
                 c.drawText("Versión $version", dp(116f), dp(70f), chica)
             }
         }, dp(100))
+        fila(c, Fila("Actualizar Ziota", "Busca la última versión en internet y la instala. También avisa sola cuando hay una.", {
+            Actualizar.guardada(casa)?.let { "Está la ${it.version}" } ?: "Buscar"
+        }) { casa.buscarVersion() })
         fila(c, Fila("Pasar tu configuración a otra tele", "Guarda el orden, las categorías, el fondo y tus PCs. Después, la app del celular la copia a la otra tele.") {
             val bien = Configuracion.guardar(casa)
             casa.avisos.decir(if (bien) "Guardada. Ahora copiala desde la app del celular." else "No se pudo guardar", if (bien) R.drawable.i_check else R.drawable.i_aviso)

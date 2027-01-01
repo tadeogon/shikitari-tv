@@ -1,7 +1,7 @@
 # Shikitari TV
 
 Apps propias para las teles de la casa: **Ziota** (launcher, `PachiTV/`), **Solari** (mismo código, sabor `trabajo`)
-y la **app del celular** (`ShikitariInstalador/`). Repositorio privado en GitHub (`tadeogon/shikitari-tv`).
+y la **app del celular** (`ShikitariInstalador/`). Repositorio público en GitHub (`tadeogon/shikitari-tv`): las apps bajan de ahí sus versiones nuevas. No subir claves ni datos personales.
 
 Equipos, direcciones adb, versiones y lo aprendido: `Notas/contexto.md` (leerlo solo si hace falta).
 Cómo compilar: `COMPILAR.md`. Cambios hechos en cada tele: `Registros/firestick-cambios.txt`.

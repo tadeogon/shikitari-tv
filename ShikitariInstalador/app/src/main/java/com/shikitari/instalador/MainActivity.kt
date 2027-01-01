@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         app.iniciarVigia()
         control.despertar()
+        app.mirarVersion()
     }
 
     override fun onStop() {

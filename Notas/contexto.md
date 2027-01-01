@@ -47,3 +47,4 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 - Necesita el botón Inicio de Ziota activado: ese servicio la mantiene viva. Se ve cómo está con `content call --uri content://com.pachi.tv.puente --method voz`.
 - Falta medir en una tele de verdad: que el aviso llegue con la tele en reposo.
 - Apagar (Ziota 2.0.11, Instalador 5.1.1): `Apagar.kt` manda la orden por ntfy.sh al programita de WoL Puente que está en cada PC (carpeta `pc` de ese proyecto, `Instalar.cmd` como administrador). La clave es el código de apagado de cada PC: se carga en el celular y viaja a la tele. Windows avisa y se apaga a los 30 segundos.
+- Actualizarse solas (Ziota 2.0.12, Instalador 5.1.2): `Actualizar.kt` mira el `version.json` de la última publicación de GitHub cada 6 horas. Android solo la acepta con la firma de siempre. Desde Android 12 no pregunta; en el Fire Stick (Android 11) sale el cartel del sistema. Cómo publicar: `COMPILAR.md`.
