@@ -392,8 +392,8 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             val s = String.format(java.util.Locale("es", "AR"), "%.1f s", abs(l.corrida) / 1000f)
             return listOfNotNull(
                 baile,
-                Opcion("Letra atrasada: adelantarla", R.drawable.i_adelante, if (l.corrida > 0) "+$s" else null, queda = true) { hacer { it.correr(500) } },
-                Opcion("Letra adelantada: atrasarla", R.drawable.i_reloj, if (l.corrida < 0) "−$s" else null, queda = true) { hacer { it.correr(-500) } },
+                Opcion("Adelantar la letra", R.drawable.i_adelante, if (l.corrida > 0) "+$s" else null, queda = true) { hacer { it.correr(500) } },
+                Opcion("Atrasar la letra", R.drawable.i_reloj, if (l.corrida < 0) "−$s" else null, queda = true) { hacer { it.correr(-500) } },
                 if (l.versiones.size > 1) Opcion("Probar otra letra", R.drawable.i_reiniciar, "${l.cual + 1} de ${l.versiones.size}", queda = true) { hacer { it.otra(); armarCanto() } } else null,
                 Opcion("Dejar la letra como vino", R.drawable.i_check, queda = true) { hacer { it.correr(0) } },
             )
