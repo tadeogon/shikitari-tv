@@ -115,9 +115,18 @@ object Actualizar {
         useCaches = false
     }
 
-    /** true una sola vez por versión: para ofrecerla sin cansar. Después queda a mano en el menú. */
+    /** Esta misma app, sin haberse cerrado, ya le dio una versión al sistema. */
+    @Volatile private var entregada = false
+
+    /**
+     * true una sola vez por versión: para ofrecerla sin cansar. Después queda a mano en el menú.
+     * Se ofrece de nuevo si la instalación quedó cortada: al darle el permiso para instalar, Android cierra la app.
+     */
     fun ofrecer(c: Context, n: Nueva): Boolean {
-        if (prefs(c).getLong("ofrecida", 0) >= n.codigo) return false
+        val p = prefs(c)
+        val cortada = !entregada && p.getLong("volver", 0) != 0L && instalada(c) == p.getLong("volver_de", 0)
+        if (cortada) p.edit().remove("volver").apply()
+        else if (p.getLong("ofrecida", 0) >= n.codigo) return false
         prefs(c).edit().putLong("ofrecida", n.codigo).apply()
         return true
     }
@@ -193,7 +202,8 @@ object Actualizar {
         try {
             instalador.openSession(id).use { s ->
                 s.openWrite("app", 0, apk.length()).use { sale -> apk.inputStream().use { it.copyTo(sale) }; s.fsync(sale) }
-                prefs(c).edit().putLong("volver", System.currentTimeMillis()).apply()
+                entregada = true
+                prefs(c).edit().putLong("volver", System.currentTimeMillis()).putLong("volver_de", instalada(c)).apply()
                 val banderas = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
                 s.commit(PendingIntent.getBroadcast(c, id, Intent(c, ReceptorInstalacion::class.java), banderas).intentSender)
             }
@@ -207,7 +217,8 @@ object Actualizar {
     fun hayQueVolver(c: Context): Boolean {
         val p = prefs(c)
         val cuando = p.getLong("volver", 0)
-        if (cuando == 0L) return false
+        // Android también cierra la app al tocarle el permiso para instalar: ahí sigue la misma versión y no hay que tapar el cartel.
+        if (cuando == 0L || instalada(c) <= p.getLong("volver_de", Long.MAX_VALUE)) return false
         p.edit().remove("volver").apply()
         return System.currentTimeMillis() - cuando in 0..5 * 60 * 1000L
     }

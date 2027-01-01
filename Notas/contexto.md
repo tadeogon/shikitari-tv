@@ -51,6 +51,7 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 ## Actualizarse solas
 - Actualizarse solas (Ziota 2.0.12, Instalador 5.1.2): `Actualizar.kt` mira el `version.json` de la última publicación de GitHub cada 6 horas. Android solo la acepta con la firma de siempre. Desde Android 12 no pregunta; en el Fire Stick (Android 11) sale el cartel del sistema. Cómo publicar: `COMPILAR.md`.
 - Al cambiar el permiso de instalar apps (`REQUEST_INSTALL_PACKAGES`), Android cierra a Ziota y deja el servicio de Inicio figurando prendido pero sin arrancar («Crashed services» en `dumpsys accessibility`). Desde la 2.0.14 Ziota lo rearma a los 10 segundos, y el instalador 5.1.3 da ese permiso antes de instalar. Visto en la tele virtual con Android 11, donde la actualización completa anduvo: la encuentra, la baja, el sistema pregunta, instala y Ziota vuelve sola.
+- Ese mismo cierre corta la instalación en curso: desde Ziota 2.0.15 e Instalador 5.1.4 la app no tapa el cartel del permiso y, al volver, ofrece la versión otra vez (`Actualizar.ofrecer`, `hayQueVolver`).
 
 ## Mi casa (Ziota 2.0.13)
 - Centro de control > **Mi casa**: foco y enchufes de Smart Life, y botones del BroadLink RM mini 3.
