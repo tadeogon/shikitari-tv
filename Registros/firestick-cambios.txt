@@ -421,3 +421,10 @@ PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes
 PRUEBA    los 3 botones del BroadLink aparecen en el Fire Stick (Mi casa > Control infrarrojo) sin haberlos cargado ahí. No se apretó ninguno
 FALLA     Chromecast, música en pantalla: los títulos largos se salen por la derecha
 PENDIENTE ver por qué la música en pantalla no aparece sola en el Fire Stick: falta mirarlo con música sonando. Su protector es el de Shikitari TV, no el de Ziota
+
+== 2027-01-01, 13:08: Ziota 2.0.17 en las dos teles (letra y títulos de la música en pantalla)
+INSTALADA com.pachi.tv 2.0.17 (versionCode 74) en Fire Stick, 13:08, y en Chromecast, 13:09 -> Success (estaba la 2.0.16). Compilada con -m speed
+PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados
+PRUEBA    Chromecast con Spotify: la música en pantalla aparece sola, los títulos entran (con letra y sin letra) y la letra va a tiempo en los dos temas mirados
+MEDICION  Chromecast con la letra puesta: 556 cuadros en 12 s (26 % tarde; mitad en 23 ms, 90 % en 36 ms) y 68 % de un núcleo de 4
+PENDIENTE probar la música en pantalla en el Fire Stick: no había música sonando
