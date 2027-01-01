@@ -129,7 +129,7 @@ class Opciones(
 
     override fun ok() {
         val o = (columna.pieza() as? PiezaOpcion)?.opcion ?: return
-        if (!o.sigue) casa.sacar(this)
+        if (!o.sigue && !o.queda) casa.sacar(this)
         o.hacer()
     }
 

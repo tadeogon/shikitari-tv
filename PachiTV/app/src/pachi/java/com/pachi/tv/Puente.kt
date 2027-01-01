@@ -22,6 +22,9 @@ import java.util.zip.ZipOutputStream
  *   content read --uri content://com.pachi.tv.puente/pcs      (las computadoras de «Computadoras»)
  *   content call --uri content://com.pachi.tv.puente --method pcs --arg '{"pcs":[…],"clave":"…","secreto":"…"}'
  *   content call --uri content://com.pachi.tv.puente --method voz      (cómo está la conexión de [Voz])
+ *   content call … --method vincular --arg <código de usuario de Smart Life>      (devuelve lo que va en el QR)
+ *   content call … --method casa      (los aparatos de «Mi casa» y cómo están)
+ *   content call … --method casaPoner --arg '{"nombre":"…","prender":true}'      (devuelve «wifi», «internet» o «mal»)
  */
 class Puente : ContentProvider() {
 
@@ -56,6 +59,25 @@ class Puente : ContentProvider() {
                 "mal"
             }
             "voz" -> if (Voz.estado != "apagada" && !Voz.conServicio) "sin servicio" else Voz.estado
+            // «Mi casa» desde la consola: vincular sin estar frente a la tele, y mirar o cambiar un aparato. Nunca devuelve claves.
+            "vincular" -> try {
+                val usuario = arg.orEmpty().trim()
+                val pase = TuyaNube.pedirQr(usuario)
+                Thread({ if (PantallaQr.esperarQr(c, pase, usuario) { true }) try { MiCasa.traer(c) } catch (e: Exception) { Log.w("Ziota", "Casa: no se pudo traer la lista", e) } }, "casa-esperar").start()
+                TuyaNube.textoQr(pase)
+            } catch (e: Exception) {
+                "mal"
+            }
+            "casa" -> {
+                MiCasa.mirar(c) {}
+                JSONArray(MiCasa.lista(c).map { a -> JSONObject().put("nombre", a.nombre).put("prendido", MiCasa.prendido(a) ?: "sin conexión") }).toString()
+            }
+            "casaPoner" -> try {
+                val o = JSONObject(arg.orEmpty())
+                MiCasa.prender(c, MiCasa.lista(c).single { it.nombre == o.getString("nombre") }, o.getBoolean("prender"))
+            } catch (e: Exception) {
+                "mal"
+            }
             else -> return null
         }
         return Bundle().apply { putString("respuesta", r) }

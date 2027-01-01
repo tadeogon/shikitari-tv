@@ -24,6 +24,8 @@ class Opcion(
     val marcada: Boolean = false,
     /** Abre otra lista en el mismo lugar, sin cerrar el panel. */
     val sigue: Boolean = false,
+    /** Hace lo suyo sin cerrar el panel. */
+    val queda: Boolean = false,
     val hacer: () -> Unit,
 )
 

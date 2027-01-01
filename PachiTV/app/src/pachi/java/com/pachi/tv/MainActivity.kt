@@ -327,6 +327,7 @@ class MainActivity : Activity() {
         Categoria.values().filter { it != Categoria.JUEGOS && Apps.de(this, it).isNotEmpty() }.forEach { secciones += it.name to it.titulo }
         poner(Menu(this, secciones, inicio.seccionElegida(), listOf(
             Opcion("Centro de control", R.drawable.i_control) { abrirCentro() },
+            Opcion("Mi casa", R.drawable.i_casa) { MiCasaMenus(this, null).abrir() },
             Opcion("Computadoras", R.drawable.i_pc) { menuPcs(null) },
             Opcion("Ajustes", R.drawable.i_ajustes) { abrirAjustes() },
         )))

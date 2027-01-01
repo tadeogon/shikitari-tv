@@ -47,3 +47,13 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 - Necesita el botón Inicio de Ziota activado: ese servicio la mantiene viva. Se ve cómo está con `content call --uri content://com.pachi.tv.puente --method voz`.
 - Falta medir en una tele de verdad: que el aviso llegue con la tele en reposo.
 - Apagar (Ziota 2.0.11, Instalador 5.1.1): `Apagar.kt` manda la orden por ntfy.sh al programita de WoL Puente que está en cada PC (carpeta `pc` de ese proyecto, `Instalar.cmd` como administrador). La clave es el código de apagado de cada PC: se carga en el celular y viaja a la tele. Windows avisa y se apaga a los 30 segundos.
+
+## Mi casa (Ziota 2.0.13)
+- Centro de control > **Mi casa**: foco y enchufes de Smart Life, y botones del BroadLink RM mini 3.
+- Smart Life se vincula una vez por tele con un QR (código de usuario + escanear). Usa el permiso público de Home Assistant; si Tuya lo
+  cortara, lo ya vinculado sigue andando por el Wi-Fi mientras no se vuelva a vincular el aparato.
+- Las órdenes van por el Wi-Fi de casa; si el aparato no contesta, por internet. Las claves quedan solo en la tele.
+- Si se borra un aparato de Smart Life y se agrega de nuevo, cambia su clave: Configurar > Actualizar los aparatos.
+- El termotanque (y lo que caliente, por el nombre) pide confirmación.
+- Desde la consola: `vincular`, `casa` y `casaPoner` en `Puente.kt`.
+- BroadLink: los botones aprendidos quedan en cada tele. En su app tiene que estar apagado «Bloquear dispositivo».

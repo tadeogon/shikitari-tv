@@ -52,6 +52,6 @@ android {
 }
 
 dependencies {
-    // Para los códigos QR de la vitrina de Solari (Ziota no la necesita)
-    "trabajoImplementation"("com.google.zxing:core:3.5.3")
+    // Para los códigos QR: la vitrina de Solari y conectar Smart Life en Ziota
+    implementation("com.google.zxing:core:3.5.3")
 }

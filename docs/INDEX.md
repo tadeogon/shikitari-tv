@@ -33,7 +33,12 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Reloj.kt`, `Logo.kt` | La hora grande; el logo TF de un trazo y la mancha de luz (`Mancha`) que le da el resplandor en el protector y la presentación |
 | `Capa.kt`, `Columna.kt` | Base de los paneles y las listas de opciones |
 | `Menu.kt`, `Opciones.kt`, `Avisos.kt` | Menú de la izquierda, menú de una app (mantener OK), avisos cortos |
-| `Centro.kt` | Centro de Control: Wi-Fi, volumen, Computadoras, notificaciones, dormir |
+| `Centro.kt` | Centro de Control: Wi-Fi, volumen, Mi casa, PC, notificaciones, dormir |
+| `MiCasa.kt` | Los aparatos de la casa: lista guardada, estado, órdenes, botones infrarrojos |
+| `MiCasaMenus.kt` | Los menús de «Mi casa» y la pantalla del QR de Smart Life |
+| `TuyaNube.kt` | Cuenta de Smart Life (QR, aparatos y claves, órdenes por internet) |
+| `TuyaLocal.kt` | Foco y enchufes por el Wi-Fi de casa (Tuya 3.1 a 3.5) |
+| `BroadLink.kt` | Emisor infrarrojo: buscar, aprender y repetir botones |
 | `Abiertas.kt` | Apps abiertas |
 | `Ajustes.kt` | Ajustes |
 | `Musica.kt`, `Isla.kt`, `MusicaPantalla.kt` | Qué suena, la isla y la música a pantalla completa |
