@@ -21,6 +21,7 @@ class Opciones(
     titulo: String?,
     lista: List<Opcion>,
     explicacion: String? = null,
+    ancho: Int = if (ancla != null) 280 else 340,
 ) : Capa(casa) {
 
     private class Hoja(val titulo: String?, val explicacion: String?, val lista: List<Opcion>, val elegida: Int)
@@ -31,7 +32,7 @@ class Opciones(
     private val panel = View(casa).deUnaCapa().apply { background = pastilla(Fondo.actual.panel or 0xFF000000.toInt(), dp(18f)) }
     private val sombra = Sombra(casa, ancla)
     private val margen = dp(8)
-    private val anchoPanel = dp(if (ancla != null) 280 else 340)
+    private val anchoPanel = dp(ancho)
     private var altoPanel = 0
     private var desdeX = 0f
 
@@ -90,7 +91,7 @@ class Opciones(
             val derecha = ancla.right + dp(18f) + anchoPanel <= r - dp(28)
             x = when {
                 derecha -> ancla.right + dp(18f)
-                ancla.width() > dp(400f) -> ancla.right - anchoPanel - dp(10f)
+                ancla.width() > dp(400f) && ancla.left - dp(18f) - anchoPanel < dp(28) -> ancla.right - anchoPanel - dp(10f)
                 else -> ancla.left - dp(18f) - anchoPanel
             }.toInt()
             y = (ancla.centerY() - altoPanel / 2f).toInt().coerceIn(dp(28), b - altoPanel - dp(28))
@@ -129,7 +130,7 @@ class Opciones(
 
     override fun ok() {
         val o = (columna.pieza() as? PiezaOpcion)?.opcion ?: return
-        if (!o.sigue) casa.sacar(this)
+        if (!o.sigue && !o.queda) casa.sacar(this)
         o.hacer()
     }
 
@@ -146,6 +147,8 @@ class Opciones(
         if (anteriores.isNotEmpty()) return
         actual = Hoja(actual.titulo, actual.explicacion, lista, columna.elegida)
         armar(yaMismo = true)
+        // Si llegaron renglones nuevos, el panel creció y lo elegido cambió de lugar.
+        post { if (casa.arribaDeTodo(this)) marcar() }
     }
 
     override fun atras(): Boolean {

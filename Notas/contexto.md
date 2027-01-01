@@ -5,9 +5,9 @@ Actualizado: 2026-12-31
 ## Equipos y versiones
 | Equipo | Dirección adb | Versión |
 |---|---|---|
-| Fire Stick | 192.168.100.71:5555 (la dirección cambia: antes .68) | Ziota 2.0.9, Shikitari TV 1.5 |
-| Chromecast (Android 14) | adb-23161HFDD5CD6T-GRh2rO._adb-tls-connect._tcp (192.168.100.2) | Ziota 2.0.9, Shikitari TV 1.5 (vinculado de nuevo el 31/12/2026; el puerto cambia, buscarlo con `adb mdns services`) |
-| Celular Samsung | adb-R5CY5520NLJ-WguLmn._adb-tls-connect._tcp (192.168.100.74, cambia) | App instalador 5.0.9 |
+| Fire Stick | 192.168.100.71:5555 (la dirección cambia: antes .68) | Ziota 2.0.21, Shikitari TV 1.5 |
+| Chromecast (Android 14) | adb-23161HFDD5CD6T-GRh2rO._adb-tls-connect._tcp (192.168.100.2) | Ziota 2.0.21, Shikitari TV 1.5 (vinculado de nuevo el 31/12/2026; el puerto cambia, buscarlo con `adb mdns services`) |
+| Celular Samsung | adb-R5CY5520NLJ-WguLmn._adb-tls-connect._tcp (192.168.100.77, cambia) | App instalador 5.1.1 |
 | Tele Samsung QN65Q6F | 192.168.100.67 (puertos 8001/8002) | volumen por Wi-Fi |
 
 adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=1`).
@@ -41,3 +41,25 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 ## Falta probar
 - Volumen de la tele Samsung por Wi-Fi.
 - Guardar Apple TV (.apks) y reinstalar una copia guardada.
+
+## Prender la PC con la voz (Ziota 2.0.10, Instalador 5.1.0)
+- Camino: Google Home → Sinric Pro (cuenta gratis de Tade) → `Voz.kt` en Ziota → `Pcs.prender`. Las claves se cargan en el celular (Más, Computadoras, Google Home) y viajan a la tele con «Pasar a la tele».
+- Necesita el botón Inicio de Ziota activado: ese servicio la mantiene viva. Se ve cómo está con `content call --uri content://com.pachi.tv.puente --method voz`.
+- Falta medir en una tele de verdad: que el aviso llegue con la tele en reposo.
+- Apagar (Ziota 2.0.11, Instalador 5.1.1): `Apagar.kt` manda la orden por ntfy.sh al programita de WoL Puente que está en cada PC (carpeta `pc` de ese proyecto, `Instalar.cmd` como administrador). La clave es el código de apagado de cada PC: se carga en el celular y viaja a la tele. Windows avisa y se apaga a los 30 segundos.
+
+## Actualizarse solas
+- Actualizarse solas (Ziota 2.0.12, Instalador 5.1.2): `Actualizar.kt` mira el `version.json` de la última publicación de GitHub cada 6 horas. Android solo la acepta con la firma de siempre. Desde Android 12 no pregunta; en el Fire Stick (Android 11) sale el cartel del sistema. Cómo publicar: `COMPILAR.md`.
+- Al cambiar el permiso de instalar apps (`REQUEST_INSTALL_PACKAGES`), Android cierra a Ziota y deja el servicio de Inicio figurando prendido pero sin arrancar («Crashed services» en `dumpsys accessibility`). Desde la 2.0.14 Ziota lo rearma a los 10 segundos, y el instalador 5.1.3 da ese permiso antes de instalar. Visto en la tele virtual con Android 11, donde la actualización completa anduvo: la encuentra, la baja, el sistema pregunta, instala y Ziota vuelve sola.
+- Ese mismo cierre corta la instalación en curso: desde Ziota 2.0.15 e Instalador 5.1.4 la app no tapa el cartel del permiso y, al volver, ofrece la versión otra vez (`Actualizar.ofrecer`, `hayQueVolver`).
+
+## Mi casa (Ziota 2.0.13)
+- Centro de control > **Mi casa**: foco y enchufes de Smart Life, y botones del BroadLink RM mini 3.
+- Smart Life se vincula una vez por tele con un QR (código de usuario + escanear). Usa el permiso público de Home Assistant; si Tuya lo
+  cortara, lo ya vinculado sigue andando por el Wi-Fi mientras no se vuelva a vincular el aparato.
+- Las órdenes van por el Wi-Fi de casa; si el aparato no contesta, por internet. Las claves quedan solo en la tele.
+- Si se borra un aparato de Smart Life y se agrega de nuevo, cambia su clave: Configurar > Actualizar los aparatos.
+- El termotanque (y lo que caliente, por el nombre) pide confirmación.
+- Desde la consola: `vincular`, `casa` y `casaPoner` en `Puente.kt`.
+- BroadLink: los botones aprendidos se comparten solos entre las teles de la casa desde la 2.0.16 (`Compartir.kt`, avisos UDP 38917 cifrados; las dos
+  necesitan la misma clave de voz o el mismo Smart Life). Las teles se ponen al día al abrir Control infrarrojo o al arrancar Ziota. En su app tiene que estar apagado «Bloquear dispositivo».

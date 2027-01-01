@@ -67,8 +67,9 @@ class Centro(casa: MainActivity) : Capa(casa) {
         poner(f++, 2, 2, Modulo("Bluetooth", R.drawable.i_bluetooth_lleno, { Sistema.bluetooth(casa) }, { if (Sistema.bluetooth(casa)) "Prendido" else "Apagado" }) { casa.sistema.bluetooth() })
         poner(f, 0, 3, Volumen())
         poner(f++, 3, 1, Modulo("Salida", R.drawable.i_auriculares, { false }, null) { casa.sistema.sonido() })
-        poner(f, 0, 2, Modulo("Prender PC", R.drawable.i_pc, { false }, { cuantasPcs() }) { casa.menuPcs(lugarDelElegido()) })
-        poner(f++, 2, 2, Modulo("Memoria", R.drawable.i_memoria_lleno, { false }, { "${Sistema.memoriaLibre(casa)} MB libres" }) { casa.abrirAbiertas() })
+        poner(f, 0, 2, Modulo("Mi casa", R.drawable.i_casa, { false }, { cuantosAparatos() }) { MiCasaMenus(casa, lugarDelElegido()).abrir() })
+        poner(f, 2, 1, Modulo("PC", R.drawable.i_pc, { false }, null) { casa.menuPcs(lugarDelElegido()) })
+        poner(f++, 3, 1, Modulo("Memoria", R.drawable.i_memoria_lleno, { false }, null) { casa.abrirAbiertas() })
         poner(f, 0, 1, Modulo("Dormir", R.drawable.i_dormir_lleno, { Dormir.activo }, null, { if (Dormir.activo) Dormir.falta() else "Dormir" }) { casa.menuDormir(lugarDelElegido()) })
         poner(f, 1, 1, Modulo("Apagar", R.drawable.i_apagar_pantalla, { false }, null) { casa.poner(PantallaNegra(casa)) })
         poner(f, 2, 1, Modulo("Protector", R.drawable.i_protector, { false }, null) { casa.verProtector() })
@@ -80,7 +81,7 @@ class Centro(casa: MainActivity) : Capa(casa) {
         if (isAttachedToWindow) post { if (casa.arribaDeTodo(this)) marcar() }
     }
 
-    private fun cuantasPcs() = when (val n = Pcs.lista(context).size) { 0 -> "Sin cargar"; 1 -> "1 computadora"; else -> "$n computadoras" }
+    private fun cuantosAparatos() = when (val n = MiCasa.lista(context).size) { 0 -> "Sin conectar"; 1 -> "1 aparato"; else -> "$n aparatos" }
 
     /** Un botón del centro. Ancho: ícono y dos textos; angosto: ícono y nombre abajo. */
     private inner class Modulo(
@@ -201,7 +202,7 @@ class Centro(casa: MainActivity) : Capa(casa) {
         override fun onDraw(c: Canvas) {
             super.onDraw(c)
             val m = casa.musica
-            contentDescription = "Música: ${m.titulo}, ${m.artista}. OK pausa, izquierda y derecha cambian de tema."
+            contentDescription = "Música: ${m.titulo}, ${m.artista}. OK pausa, izquierda y derecha cambian de tema. Mantené OK para verla en pantalla completa."
             val l = height - dp(20f)
             val marco = RectF(dp(10f), dp(10f), dp(10f) + l, dp(10f) + l)
             val t = m.tapa
@@ -496,6 +497,7 @@ class Centro(casa: MainActivity) : Capa(casa) {
     }
 
     override fun larga(): Boolean {
+        if (!enAvisos && puestos.getOrNull(elegido)?.pieza is Sonando) { casa.abrirMusica(); return true }
         val p = avisos.pieza() as? Aviso
         if (!enAvisos || p == null) return false
         try { MusicaListener.activo?.cancelNotification(p.n.key) } catch (e: Exception) {}

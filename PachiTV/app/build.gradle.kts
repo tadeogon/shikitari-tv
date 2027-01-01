@@ -22,8 +22,8 @@ android {
         create("pachi") {
             dimension = "marca"
             applicationId = "com.pachi.tv"
-            versionCode = 66
-            versionName = "2.0.9"
+            versionCode = 78
+            versionName = "2.0.21"
             proguardFile("reglas-pachi.pro")
         }
         create("trabajo") {
@@ -52,6 +52,6 @@ android {
 }
 
 dependencies {
-    // Para los códigos QR de la vitrina de Solari (Ziota no la necesita)
-    "trabajoImplementation"("com.google.zxing:core:3.5.3")
+    // Para los códigos QR: la vitrina de Solari y conectar Smart Life en Ziota
+    implementation("com.google.zxing:core:3.5.3")
 }

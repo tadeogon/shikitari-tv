@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         // Sin el fondo del sistema (después de poner la vista; antes no hace efecto): [Escena] ya tapa toda la pantalla.
         window.setBackgroundDrawable(null)
         escena.preparar()
-        musica.alCambiar += { inicio.musicaCambio(); esperarQuieto() }
+        musica.alCambiar += { inicio.musicaCambio(); if (!esperando || !musica.sonando) esperarQuieto() }
         registrar()
         presentar()
         if (Apps.lista.isNotEmpty()) arrancar()
@@ -200,6 +200,48 @@ class MainActivity : Activity() {
     private fun traer() {
         Clima.actualizar(this) { inicio.ponerClima(it) }
         if (arrancado && presentacion == null) buscarRecomendacion()
+        Actualizar.revisar(this) { _, n -> if (n != null) ofrecerVersion() }
+        ofrecerVersion()
+    }
+
+    // ---------- Versión nueva de Ziota ----------
+
+    /** Ofrece la versión nueva una sola vez, y solo si la persona está quieta en el Inicio. Después queda en el menú. */
+    private fun ofrecerVersion() {
+        if (!adelante || !arrancado || presentacion != null || capas.isNotEmpty() || inicio.moviendo) return
+        if (SystemClock.uptimeMillis() - ultimaTecla < 4000) return
+        val n = Actualizar.guardada(this) ?: return
+        if (Actualizar.ofrecer(this, n)) preguntarVersion(n)
+    }
+
+    fun preguntarVersion(n: Actualizar.Nueva) = poner(Opciones(this, null, "Ziota ${n.version}", listOf(
+        Opcion("Actualizar ahora", R.drawable.i_reiniciar) { actualizarZiota(n) },
+        Opcion("Más tarde", R.drawable.i_reloj) { avisos.decir("La tenés en el menú cuando quieras", R.drawable.i_info) },
+    ), n.novedades.ifBlank { "Hay una versión nueva. Tus favoritas y ajustes quedan como están." }))
+
+    private fun actualizarZiota(n: Actualizar.Nueva) {
+        avisos.fijar("Bajando Ziota ${n.version}…", R.drawable.i_reiniciar)
+        Actualizar.instalar(this, n, avance = {
+            if (!isDestroyed) avisos.fijar(if (it < 100) "Bajando Ziota ${n.version}… $it %" else "Instalando. Ziota se cierra y vuelve sola.", R.drawable.i_reiniciar)
+        }, falla = {
+            if (!isDestroyed) { avisos.soltar(); avisos.decir(it, R.drawable.i_aviso) }
+        })
+    }
+
+    /** Desde Ajustes: mira ya mismo y cuenta qué encontró. */
+    fun buscarVersion() {
+        avisos.fijar("Buscando una versión nueva…", R.drawable.i_reiniciar)
+        Actualizar.revisar(this, pide = true) { estado, n ->
+            if (isDestroyed) return@revisar
+            avisos.soltar()
+            (capas.lastOrNull() as? Ajustes)?.refrescar()
+            if (n != null) return@revisar preguntarVersion(n)
+            avisos.decir(when (estado) {
+                Actualizar.Estado.SIN_INTERNET -> "No se pudo mirar. Revisá internet."
+                Actualizar.Estado.SIN_PUBLICAR -> "Todavía no hay versiones publicadas"
+                else -> "Ya tenés la última versión"
+            }, if (estado == Actualizar.Estado.SIN_INTERNET) R.drawable.i_aviso else R.drawable.i_check)
+        }
     }
 
     private val appsCambiaron = object : BroadcastReceiver() {
@@ -263,11 +305,15 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onRequestPermissionsResult(pedido: Int, permisos: Array<out String>, resultado: IntArray) {
         if (pedido == Sistema.PEDIDO_BLUETOOTH) sistema.irABluetooth()
+        if (pedido == MusicaPantalla.PEDIDO_RITMO) capas.firstNotNullOfOrNull { it as? MusicaPantalla }?.contestaronPermiso()
     }
 
     // ---------- Música en pantalla ----------
 
+    /** Ya está contando los 10 segundos. Hay apps que avisan por dónde va el tema a cada rato: eso no es tocar el control. */
+    private var esperando = false
     private val quieto = Runnable {
+        esperando = false
         if (adelante && enfocada && musica.sonando && capas.isEmpty() && !inicio.moviendo) poner(MusicaPantalla(this))
     }
 
@@ -281,8 +327,12 @@ class MainActivity : Activity() {
     /** Si suena música y no se toca el control por 10 segundos, el tema ocupa la pantalla. */
     private fun esperarQuieto() {
         espera.removeCallbacks(quieto)
-        if (adelante && musica.sonando) espera.postDelayed(quieto, 10_000)
+        esperando = adelante && musica.sonando
+        if (esperando) espera.postDelayed(quieto, 10_000)
     }
+
+    /** La música a pantalla completa, sin esperar. */
+    fun abrirMusica() = poner(MusicaPantalla(this))
 
     // ---------- Capas ----------
 
@@ -325,9 +375,13 @@ class MainActivity : Activity() {
         secciones += "" to "Inicio"
         // Los juegos no van en el menú: están igual en el Inicio, bajando.
         Categoria.values().filter { it != Categoria.JUEGOS && Apps.de(this, it).isNotEmpty() }.forEach { secciones += it.name to it.titulo }
-        poner(Menu(this, secciones, inicio.seccionElegida(), listOf(
+        val nueva = Actualizar.guardada(this)?.let { n -> Opcion("Actualizar Ziota", R.drawable.i_reiniciar) { preguntarVersion(n) } }
+        poner(Menu(this, secciones, inicio.seccionElegida(), listOfNotNull(
+            nueva,
+            if (musica.hay) Opcion("Música en pantalla", R.drawable.i_musica) { abrirMusica() } else null,
             Opcion("Centro de control", R.drawable.i_control) { abrirCentro() },
-            Opcion("Prender PC", R.drawable.i_pc) { menuPcs(null) },
+            Opcion("Mi casa", R.drawable.i_casa) { MiCasaMenus(this, null).abrir() },
+            Opcion("Computadoras", R.drawable.i_pc) { menuPcs(null) },
             Opcion("Ajustes", R.drawable.i_ajustes) { abrirAjustes() },
         )))
     }
@@ -357,15 +411,17 @@ class MainActivity : Activity() {
     private var okApretado = false
     private var fueLarga = false
     private var ultimoPaso = 0L
+    private var ultimaTecla = 0L
     private val mantenido = Runnable {
         fueLarga = true
         apretar(false)
-        capas.lastOrNull()?.larga() ?: opcionesDeApp()
+        capas.lastOrNull()?.larga() ?: if (inicio.enLaMusica) abrirMusica() else opcionesDeApp()
     }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         val baja = e.action == KeyEvent.ACTION_DOWN
         if (baja) presentacion?.terminar()
+        ultimaTecla = SystemClock.uptimeMillis()
         esperarQuieto()
         // Mientras una app se abre, los botones ya son para ella (salvo Atrás, que se arrepiente).
         if (despegue.volando && e.keyCode != KeyEvent.KEYCODE_BACK) return e.keyCode in FLECHAS_Y_OK || super.dispatchKeyEvent(e)
@@ -405,7 +461,7 @@ class MainActivity : Activity() {
                 return true
             }
             KeyEvent.KEYCODE_MENU -> {
-                if (baja && e.repeatCount == 0) if (capa != null) capa.otra(e.keyCode) else opcionesDeApp()
+                if (baja && e.repeatCount == 0) if (capa != null) capa.otra(e.keyCode) else if (inicio.enLaMusica) abrirMusica() else opcionesDeApp()
                 return true
             }
         }
@@ -548,20 +604,21 @@ class MainActivity : Activity() {
             Intent(Intent.ACTION_SEARCH).setPackage(youtube.pkg).putExtra("query", busca))
     }
 
-    // ---------- Prender PC y dormir ----------
+    // ---------- Computadoras y dormir ----------
 
     /** Las computadoras de la casa. Se abre al toque; si están prendidas o no aparece apenas contestan. */
     fun menuPcs(ancla: RectF?) {
         val pcs = Pcs.lista(this)
         if (pcs.isEmpty()) {
-            avisos.decir("Todavía no hay computadoras cargadas", R.drawable.i_pc)
+            avisos.decir("Cargá las computadoras desde la app del celular", R.drawable.i_pc)
             return
         }
         val estados = arrayOfNulls<Boolean>(pcs.size)
+        val codigos = Apagar.codigos(this)
         fun lista() = pcs.mapIndexed { i, pc ->
-            Opcion(pc.nombre, R.drawable.i_pc, when { pc.ip.isBlank() -> null; estados[i] == null -> "Mirando…"; estados[i] == true -> "Prendida"; else -> "Apagada" }) { prenderPc(pc, estados[i] == true) }
+            Opcion(pc.nombre, R.drawable.i_pc, when { pc.ip.isBlank() -> null; estados[i] == null -> "Mirando…"; estados[i] == true -> "Prendida"; else -> "Apagada" }) { if (estados[i] == true && pc.mac in codigos) menuPrendida(pc, codigos.getValue(pc.mac), ancla) else prenderPc(pc, estados[i] == true) }
         }
-        val menu = Opciones(this, ancla, "Prender PC", lista())
+        val menu = Opciones(this, ancla, "Computadoras", lista())
         poner(menu)
         pcs.forEachIndexed { i, pc ->
             if (pc.ip.isNotBlank()) Thread({
@@ -569,6 +626,27 @@ class MainActivity : Activity() {
                 runOnUiThread { estados[i] = si; if (capas.lastOrNull() === menu) menu.actualizar(lista()) }
             }, "mirar-pc").start()
         }
+    }
+
+    private fun menuPrendida(pc: Pcs.Pc, codigo: String, ancla: RectF?) = poner(Opciones(this, ancla, pc.nombre, listOf(
+        // Primero la que no hace daño: así dos OK seguidos no apagan nada.
+        Opcion("Dejarla prendida", R.drawable.i_cerrar) { ordenarPc(pc, codigo, "cancel") },
+        Opcion("Apagar", R.drawable.i_pc, "En 30 segundos") { ordenarPc(pc, codigo, "shutdown") },
+    )))
+
+    private fun ordenarPc(pc: Pcs.Pc, codigo: String, orden: String) {
+        val apaga = orden == "shutdown"
+        avisos.decir(if (apaga) "Apagando ${pc.nombre}…" else "Cancelando…", R.drawable.i_pc)
+        Thread({
+            val r = Apagar.mandar(codigo, orden)
+            val (texto, icono) = when (r) {
+                Apagar.Respuesta.BIEN -> (if (apaga) "${pc.nombre} se apaga en 30 segundos" else "${pc.nombre} sigue prendida") to R.drawable.i_check
+                Apagar.Respuesta.MAL -> "${pc.nombre} no pudo hacerlo" to R.drawable.i_aviso
+                Apagar.Respuesta.CALLADA -> "${pc.nombre} no contesta" to R.drawable.i_aviso
+                Apagar.Respuesta.SIN_INTERNET -> "No se pudo mandar la orden. Revisá internet." to R.drawable.i_aviso
+            }
+            runOnUiThread { if (!isDestroyed) avisos.decir(texto, icono) }
+        }, "apagar-pc").start()
     }
 
     private fun prenderPc(pc: Pcs.Pc, yaPrendida: Boolean) {

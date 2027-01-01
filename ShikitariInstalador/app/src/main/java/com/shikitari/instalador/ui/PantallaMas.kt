@@ -83,6 +83,10 @@ fun PestanaMas(app: EstadoApp, irA: (Ruta) -> Unit) {
             Fila("Archivos", detalle = "Ver, borrar y pasar cosas de un lado al otro", icono = R.drawable.i_carpeta) { if (app.hayTv()) irA(Ruta.Archivos()) }
             Fila("Instalar una app", detalle = "Con un archivo APK que tengas en el celular", icono = R.drawable.i_paquete) { if (app.hayTv()) irA(Ruta.Archivos(instalar = true)) }
             Fila("Botones del control", detalle = "Elegir qué abre cada uno", icono = R.drawable.i_control) { if (app.hayTv()) irA(Ruta.Botones) }
+            Seccion("En casa")
+            Fila("Computadoras", detalle = "Prenderlas y apagarlas, también con la voz", icono = R.drawable.i_pc) { irA(Ruta.Pcs) }
+            Seccion("Esta app")
+            Fila("Actualizar", detalle = app.nueva?.let { "Ya está la ${it.version}" } ?: "Buscar si hay una versión nueva", icono = R.drawable.i_bajar) { app.buscarVersion() }
             Seccion("Ayuda")
             Fila("Preguntarle a Claude", detalle = "Le contás el problema y revisa la tele", icono = R.drawable.i_chat) { irA(Ruta.Claude) }
             Fila("Historial", detalle = "Todo lo que se cambió en las teles", icono = R.drawable.i_reloj) { irA(Ruta.Historial) }

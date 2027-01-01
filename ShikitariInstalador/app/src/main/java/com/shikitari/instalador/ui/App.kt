@@ -96,6 +96,7 @@ sealed interface Ruta {
     data object Claude : Ruta
     data object Historial : Ruta
     data object QueApagar : Ruta
+    data object Pcs : Ruta
 }
 
 /** Cuánto lugar ocupan arriba el encabezado y abajo las pestañas, para que las listas pasen por detrás. */
@@ -298,6 +299,7 @@ private fun Pantalla(ruta: Ruta, app: EstadoApp, control: EstadoControl, archivo
         is Ruta.Inicio -> PantallaLauncher(app, ruta.cual, volver, elegirPortada)
         Ruta.Claude -> PantallaClaude(app, control.luz.acento, volver)
         Ruta.Historial -> PantallaHistorial(app, volver)
+        Ruta.Pcs -> PantallaPcs(app, volver)
         Ruta.QueApagar -> RutaOptimizar(app, control.luz.acento, volver)
     }
 }

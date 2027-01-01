@@ -33,12 +33,31 @@ class InicioService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         vivo = true
+        funcionando = true
         // Se anota que estaba prendido, para volver a prenderlo si una actualización lo apaga (ReceptorActualizacion).
         getSharedPreferences("launcher", MODE_PRIVATE).edit().putBoolean("servicio_antes", true).apply()
         val sueño = IntentFilter(Intent.ACTION_DREAMING_STARTED).apply { addAction(Intent.ACTION_DREAMING_STOPPED) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(protector, sueño, RECEIVER_NOT_EXPORTED) else registerReceiver(protector, sueño)
+        Voz.conServicio = true
+        Voz.arrancar(this)
+        Compartir.de(this).saludar()
+        // Ziota se acaba de actualizar sola y Android la cerró: se vuelve a mostrar.
+        if (Actualizar.hayQueVolver(this)) volver.run()
         // Solo en Fire TV: ahí los botones de apps no pasan por onKeyEvent (ver Botones.destinoFire).
         if (Build.MANUFACTURER.equals("Amazon", ignoreCase = true)) Thread({ vigilarFire() }, "botones-fire").start()
+    }
+
+    /**
+     * Recién conectado, el sistema puede no haber habilitado todavía al servicio y frenar la apertura sin avisar: se
+     * insiste unas pocas veces, hasta que Ziota se vea o la persona toque un botón.
+     */
+    private var intentosVolver = 5
+    private val volver = object : Runnable {
+        override fun run() {
+            if (MainActivity.alInicio != null || intentosVolver-- <= 0) return
+            salir(comoInicio = true)
+            principal.postDelayed(this, 2000)
+        }
     }
 
     /** Lo apagaron a propósito (una actualización corta el proceso y no pasa por acá): no se vuelve a prender solo. */
@@ -49,6 +68,9 @@ class InicioService : AccessibilityService() {
 
     override fun onDestroy() {
         vivo = false
+        funcionando = false
+        Voz.conServicio = false
+        Voz.parar()
         lector?.destroy()
         principal.removeCallbacksAndMessages(null)
         try { unregisterReceiver(protector) } catch (e: Exception) {}
@@ -173,6 +195,7 @@ class InicioService : AccessibilityService() {
     // ---------- Botones remapeados ----------
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        principal.removeCallbacks(volver)
         if (event.keyCode == KeyEvent.KEYCODE_HOME) return botonInicio(event)
         val destino = Botones.destino(this, event.keyCode) ?: return false
         // Se atrapan el "apretar" y el "soltar"; la app se abre al soltar, una sola vez.
@@ -232,6 +255,9 @@ class InicioService : AccessibilityService() {
     }
 
     companion object {
+        /** El sistema lo arrancó de verdad (en los ajustes puede figurar prendido y no estar andando). */
+        @Volatile var funcionando = false
+
         /** Si el botón siguió de largo: lo que tarda el sistema en pedir su pantalla. Antes de eso, Ziota quedaría abajo. */
         const val ESPERA = 40L
 

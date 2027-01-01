@@ -368,3 +368,93 @@ CORRIJO   el video de la prueba de las 16:08 no se cerró solo: lo cerró el gui
 INSTALADA Shikitari Instalador 5.0.9 (versionCode 38) en el celular, 16:27 -> Success (estaba la 5.0.8). Las teles no cambian
 PRUEBA    salir de la app y volver tres veces con el Fire Stick: grabaciones de pantalla que quedan al salir, 0, 0 y 0 (antes se juntaban hasta 3)
 PRUEBA    control con el Fire Stick: toques en 0 a 9 ms (error 44). Imagen en vivo: 104 cuadros (60 con la 5.0.8), 3 separados por más de 33 ms. Sin cierres inesperados
+
+== 2026-12-31, a la noche: Ziota 2.0.10 e Instalador 5.1.0
+INSTALADA com.pachi.tv 2.0.10 (versionCode 67) en Fire Stick 192.168.100.71, 19:38 -> Success (estaba la 2.0.9). Compilada con -m speed
+PRUEBA    Fire Stick: Ziota abre sin cerrarse, el botón Inicio vuelve a Ziota desde Ajustes y el servicio de accesibilidad sigue activado
+INSTALADA com.pachi.tv 2.0.10 (versionCode 67) en Chromecast 192.168.100.2, 19:39 -> Success (estaba la 2.0.9). Compilada con -m speed. Servicio de accesibilidad igual
+INSTALADA Shikitari Instalador 5.1.0 (versionCode 39) en el celular, 19:39 -> Success (estaba la 5.0.9), lleva Ziota 2.0.10, Solari 1.55 y Shikitari TV 1.5
+PRUEBA    las dos teles: siguen guardadas las dos computadoras, la voz dice «apagada» (faltan las claves) e «ip neigh» por adb funciona
+PENDIENTE en el Chromecast no se abrió Ziota en pantalla (estaba en reposo) y en el celular no se abrió la app nueva
+
+== 2026-12-31, 20:15: Ziota 2.0.11 e Instalador 5.1.1
+INSTALADA com.pachi.tv 2.0.11 (versionCode 68) en Fire Stick, 20:15 -> Success (estaba la 2.0.10). Compilada con -m speed
+PRUEBA    Fire Stick: el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada» y sin cierres inesperados. El servicio de accesibilidad figuró apagado apenas se instaló y al minuto estaba otra vez activado, sin tocarlo
+INSTALADA Shikitari Instalador 5.1.1 (versionCode 40) en el celular, 20:16 -> Success (estaba la 5.1.0), lleva Ziota 2.0.11, Solari 1.55 y Shikitari TV 1.5
+PENDIENTE Chromecast: sigue en Ziota 2.0.10, estaba reproduciendo Spotify y no se interrumpió. En el celular no se abrió la app nueva. No se probó apagar ninguna PC
+
+== 2026-12-31, 20:21 a 20:57: Ziota 2.0.11 en el Chromecast y prueba de reposo
+INSTALADA com.pachi.tv 2.0.11 (versionCode 68) en Chromecast, 20:21 -> Success (estaba la 2.0.10). Compilada con -m speed
+PRUEBA    Chromecast: el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», siguen guardadas las dos computadoras y sin cierres inesperados
+PRUEBA    reposo (las dos teles dormidas por adb a las 20:22): la voz sigue «conectada» a los 2 y a los 15 min, y adb respondió en todas. El Fire Stick siguió dormido
+NOTA      Chromecast: figuró despierto justo después de la consulta de los 2 min y con el protector a los 15. No se sabe si lo despertó la consulta u otra cosa: sus 15 min no son de reposo completo
+PENDIENTE la medición de los 40 min: la PC se reinició a las 20:57 y cortó la prueba. Las teles no se volvieron a despertar
+
+2026-12-31 23:22 - Voz en reposo (solo consulta, sin cambios): Fire Stick dormido unas 3 h y Chromecast unas 2 h 27 min, las dos con la voz «conectada» (Ziota 2.0.11).
+
+== 2026-12-31, 23:25 a 23:30: Ziota 2.0.12 en las dos teles
+INSTALADA com.pachi.tv 2.0.12 (versionCode 69) en Fire Stick, 23:25 -> Success (estaba la 2.0.11). Compilada con -m speed
+PRUEBA    Fire Stick: Ziota abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada» y sin cierres inesperados. El servicio de accesibilidad figuró apagado apenas se instaló y volvió solo, como la vez pasada
+INSTALADA com.pachi.tv 2.0.12 (versionCode 69) en Chromecast, 23:27 -> Success (estaba la 2.0.11). Compilada con -m speed
+PRUEBA    Chromecast: lo mismo, todo bien. Servicio de accesibilidad activado
+PRUEBA    las dos teles: Ajustes > Sobre Ziota > «Actualizar Ziota» dice «Todavía no hay versiones publicadas», como se esperaba
+NOTA      las dos estaban en reposo y quedaron en reposo
+PENDIENTE probar una actualización de verdad desde la tele (hace falta publicar una versión). El celular no se tocó: sigue con el Instalador 5.1.1
+
+== 2026-12-31, 23:43: Ziota 2.0.13 en el Fire Stick (prueba de «Mi casa»)
+INSTALADA com.pachi.tv 2.0.13 (versionCode 70) en Fire Stick, 23:43 -> Success (estaba la 2.0.12). Compilada con -m speed. El Chromecast no se tocó
+PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados
+PRUEBA    Centro de control > «Mi casa» abre y ofrece «Conectar Smart Life» y «Control infrarrojo»; por adb la lista de aparatos está vacía
+PENDIENTE vincular Smart Life y probar un aparato. No se prendió ni apagó nada
+
+== 2027-01-01, 1:08 a 1:10: Ziota 2.0.15 (la publicada en GitHub) en las dos teles
+INSTALADA com.pachi.tv 2.0.15 (versionCode 72) en Fire Stick, 1:08 -> Success (estaba la 2.0.13). Compilada con -m speed
+INSTALADA com.pachi.tv 2.0.15 (versionCode 72) en Chromecast, 1:09 -> Success (estaba la 2.0.12). Compilada con -m speed
+PRUEBA    las dos teles: Ziota abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, servicio de Inicio vinculado y ninguno caído, la voz dice «conectada», sin cierres inesperados, siguen el fondo y las favoritas que se ven en el Inicio
+NOTA      instaladas por adb, no con «Actualizar Ziota». Las dos estaban en reposo y quedaron en reposo
+NOTA      Chromecast: al despertarlo por adb mostró primero la elección de perfil de Google; Ziota se abrió por adb
+PENDIENTE probar una actualización desde la propia tele, y «Mi casa» con un aparato real. El celular no se tocó
+
+== 2027-01-01, 13:04: Ziota 2.0.16 en las dos teles
+INSTALADA com.pachi.tv 2.0.16 (versionCode 73) en Fire Stick y Chromecast, 13:04 -> Success (estaba la 2.0.15). Compilada con -m speed
+PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados. En el Chromecast siguió la música
+PRUEBA    los 3 botones del BroadLink aparecen en el Fire Stick (Mi casa > Control infrarrojo) sin haberlos cargado ahí. No se apretó ninguno
+FALLA     Chromecast, música en pantalla: los títulos largos se salen por la derecha
+PENDIENTE ver por qué la música en pantalla no aparece sola en el Fire Stick: falta mirarlo con música sonando. Su protector es el de Shikitari TV, no el de Ziota
+
+== 2027-01-01, 13:08: Ziota 2.0.17 en las dos teles (letra y títulos de la música en pantalla)
+INSTALADA com.pachi.tv 2.0.17 (versionCode 74) en Fire Stick, 13:08, y en Chromecast, 13:09 -> Success (estaba la 2.0.16). Compilada con -m speed
+PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados
+PRUEBA    Chromecast con Spotify: la música en pantalla aparece sola, los títulos entran (con letra y sin letra) y la letra va a tiempo en los dos temas mirados
+MEDICION  Chromecast con la letra puesta: 556 cuadros en 12 s (26 % tarde; mitad en 23 ms, 90 % en 36 ms) y 68 % de un núcleo de 4
+PENDIENTE probar la música en pantalla en el Fire Stick: no había música sonando
+
+== 2027-01-01, 13:13: Ziota 2.0.18 en el Fire Stick
+INSTALADA com.pachi.tv 2.0.18 (versionCode 75) en Fire Stick, 13:13 -> Success (estaba la 2.0.17). Compilada con -m speed. El Chromecast sigue en la 2.0.17
+PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados. Se abrió «Mi casa» sin accionar ningún aparato
+PENDIENTE medir la pantalla de música de la 2.0.18: no había música sonando en el Fire Stick
+
+== 2027-01-01, 13:21: Ziota 2.0.19 en el Fire Stick
+INSTALADA com.pachi.tv 2.0.19 (versionCode 76) en Fire Stick -> Success (estaba la 2.0.18). Compilada con -m speed. El Chromecast sigue en la 2.0.17
+PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados
+PENDIENTE probar la letra y «Ajustar la letra»: no había música sonando en el Fire Stick
+
+== 2027-01-01, 13:25: Ziota 2.0.19 en el Chromecast
+INSTALADA com.pachi.tv 2.0.19 (versionCode 76) en Chromecast, 13:25 -> Success (estaba la 2.0.17). Compilada con -m speed
+PRUEBA    Chromecast: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados. La música quedó en pausa al instalar y después siguió
+MEDICION  Chromecast con la pantalla de música, tres tramos de 12 s del mismo tema: 30 a 40 % de un núcleo (68 % con la 2.0.17) y 27 a 39 cuadros por segundo
+PRUEBA    Fire Stick: Tade confirma que la pantalla de música ahora aparece
+FALLA     la hora de la pantalla de música sigue un poco recortada arriba, en las dos teles
+
+== 2027-01-01, 13:31: Ziota 2.0.20 en las dos teles (la pantalla de música se mueve al ritmo)
+INSTALADA com.pachi.tv 2.0.20 (versionCode 77) en Fire Stick y Chromecast, 13:31 -> Success (estaba la 2.0.19). Compilada con -m speed
+PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados
+PERMISO   Chromecast: Tade aceptó con el control el permiso de audio (RECORD_AUDIO) para «Moverse al ritmo». En el Fire Stick no está dado
+PRUEBA    Chromecast: las barras cambian con la música, no se ve el punto verde del micrófono en las capturas, la letra sigue y la hora ya no sale recortada
+MEDICION  Chromecast con el ritmo prendido, dos tramos de 12 s: 37 y 40 % de un núcleo, 31 y 35 cuadros por segundo, 43 y 44 % tarde. Con el ritmo apagado no se midió
+
+== 2027-01-01, 13:39: Ziota 2.0.21 en las dos teles (las barras del ritmo marcan el avance)
+INSTALADA com.pachi.tv 2.0.21 (versionCode 78) en Fire Stick y Chromecast, 13:39 -> Success (estaba la 2.0.20). Compilada con -m speed
+PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados
+PRUEBA    Chromecast con música: las barras no tocan el artista ni los tiempos y el avance coincide (0:29 de 3:23, entre la cuarta y la quinta de 32)
+MEDICION  Chromecast con ritmo y letra, un tramo de 12 s: 44 % de un núcleo, 33 cuadros por segundo, 51 % tarde (mitad en 22 ms, 90 % en 26 ms)
