@@ -40,6 +40,7 @@ class InicioService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(protector, sueño, RECEIVER_NOT_EXPORTED) else registerReceiver(protector, sueño)
         Voz.conServicio = true
         Voz.arrancar(this)
+        Compartir.de(this).saludar()
         // Ziota se acaba de actualizar sola y Android la cerró: se vuelve a mostrar.
         if (Actualizar.hayQueVolver(this)) volver.run()
         // Solo en Fire TV: ahí los botones de apps no pasan por onKeyEvent (ver Botones.destinoFire).

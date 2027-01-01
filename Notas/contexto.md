@@ -61,4 +61,5 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 - Si se borra un aparato de Smart Life y se agrega de nuevo, cambia su clave: Configurar > Actualizar los aparatos.
 - El termotanque (y lo que caliente, por el nombre) pide confirmación.
 - Desde la consola: `vincular`, `casa` y `casaPoner` en `Puente.kt`.
-- BroadLink: los botones aprendidos quedan en cada tele. En su app tiene que estar apagado «Bloquear dispositivo».
+- BroadLink: los botones aprendidos se comparten solos entre las teles de la casa desde la 2.0.16 (`Compartir.kt`, avisos UDP 38917 cifrados; las dos
+  necesitan la misma clave de voz o el mismo Smart Life). Las teles se ponen al día al abrir Control infrarrojo o al arrancar Ziota. En su app tiene que estar apagado «Bloquear dispositivo».

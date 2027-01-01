@@ -38,6 +38,7 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `MiCasaMenus.kt` | Los menús de «Mi casa» y la pantalla del QR de Smart Life |
 | `TuyaNube.kt` | Cuenta de Smart Life (QR, aparatos y claves, órdenes por internet) |
 | `TuyaLocal.kt` | Foco y enchufes por el Wi-Fi de casa (Tuya 3.1 a 3.5) |
+| `Compartir.kt` | Las teles se pasan solas los botones del BroadLink |
 | `BroadLink.kt` | Emisor infrarrojo: buscar, aprender y repetir botones |
 | `Abiertas.kt` | Apps abiertas |
 | `Ajustes.kt` | Ajustes |

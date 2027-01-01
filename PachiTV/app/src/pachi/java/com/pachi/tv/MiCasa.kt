@@ -175,18 +175,47 @@ object MiCasa {
 
     // ---------- El control infrarrojo ----------
 
-    fun botones(c: Context): List<BotonIr> = try {
+    // De cada uno se guarda cuándo se agregó o se borró: entre dos teles vale lo último que se hizo ([Compartir]).
+
+    fun todosLosBotones(c: Context): List<JSONObject> = try {
         val l = JSONArray(datos(c).getString("botones", "[]"))
-        (0 until l.length()).map { l.getJSONObject(it) }.map { BotonIr(it.getString("nombre"), Base64.decode(it.getString("datos"), Base64.DEFAULT)) }
+        (0 until l.length()).map { l.getJSONObject(it) }.onEach { if (!it.has("cuando")) it.put("cuando", 1L) }
     } catch (e: JSONException) {
         emptyList()
     }
 
-    fun guardarBotones(c: Context, l: List<BotonIr>) {
-        val j = JSONArray()
-        for (b in l) j.put(JSONObject().put("nombre", b.nombre).put("datos", Base64.encodeToString(b.datos, Base64.NO_WRAP)))
-        datos(c).edit().putString("botones", j.toString()).apply()
+    fun botones(c: Context): List<BotonIr> = todosLosBotones(c).filter { !it.optBoolean("borrado") }.map { BotonIr(it.getString("nombre"), Base64.decode(it.getString("datos"), Base64.DEFAULT)) }
+
+    fun agregarBoton(c: Context, nombre: String, b: ByteArray) = recibirBoton(c, JSONObject().put("nombre", nombre).put("datos", Base64.encodeToString(b, Base64.NO_WRAP)).put("cuando", ahora(c, nombre)))
+    fun borrarBoton(c: Context, nombre: String) = recibirBoton(c, JSONObject().put("nombre", nombre).put("datos", "").put("borrado", true).put("cuando", ahora(c, nombre)))
+
+    /** La hora, pero siempre después de lo último que se hizo con ese botón (hay teles con la hora corrida). */
+    private fun ahora(c: Context, nombre: String) = maxOf(System.currentTimeMillis(), (todosLosBotones(c).firstOrNull { it.getString("nombre") == nombre }?.getLong("cuando") ?: 0) + 1)
+
+    /** Guarda un botón (o que se borró) si es más nuevo que lo que hay. true si cambió algo. */
+    @Synchronized
+    fun recibirBoton(c: Context, o: JSONObject): Boolean {
+        val nuevo = JSONObject().put("nombre", o.getString("nombre")).put("datos", o.getString("datos")).put("cuando", o.getLong("cuando")).put("borrado", o.optBoolean("borrado"))
+        val l = todosLosBotones(c).toMutableList()
+        val i = l.indexOfFirst { it.getString("nombre") == nuevo.getString("nombre") }
+        // Si empatan (botones de antes de compartirse), las dos teles eligen el mismo.
+        if (i >= 0 && compareValuesBy(nuevo, l[i], { it.getLong("cuando") }, { it.getString("datos") }) <= 0) return false
+        if (i >= 0) l[i] = nuevo else l += nuevo
+        datos(c).edit().putString("botones", JSONArray(l).toString()).apply()
+        return true
     }
+
+    /** Dos teles con los mismos botones tienen el mismo resumen. */
+    fun resumenBotones(c: Context): String {
+        val t = todosLosBotones(c).map { "${it.getString("nombre")}|${it.getString("datos")}|${it.getLong("cuando")}|${it.optBoolean("borrado")}" }.sorted().joinToString("\n")
+        return Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(t.toByteArray()), Base64.NO_WRAP)
+    }
+
+    /** Lo que saben las teles de esta casa y nadie más: con eso se cifra lo que se pasan. */
+    fun secretosDeLaCasa(c: Context): List<String> = listOfNotNull(
+        c.getSharedPreferences("launcher", Context.MODE_PRIVATE).getString("voz_secreto", null),
+        lista(c).filter { it.clave.length == 16 }.minByOrNull { it.id }?.clave,
+    ).filter { it.isNotBlank() }
 
     @Volatile private var emisor: BroadLink.Emisor? = null
 

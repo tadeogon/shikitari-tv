@@ -146,6 +146,8 @@ class Opciones(
         if (anteriores.isNotEmpty()) return
         actual = Hoja(actual.titulo, actual.explicacion, lista, columna.elegida)
         armar(yaMismo = true)
+        // Si llegaron renglones nuevos, el panel creció y lo elegido cambió de lugar.
+        post { if (casa.arribaDeTodo(this)) marcar() }
     }
 
     override fun atras(): Boolean {

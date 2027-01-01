@@ -140,17 +140,27 @@ class MiCasaMenus(private val casa: MainActivity, private val ancla: RectF?) {
     // ---------- Infrarrojo ----------
 
     private fun infrarrojo() {
-        val botones = MiCasa.botones(casa)
-        val l = botones.map { b ->
-            Opcion(b.nombre, R.drawable.i_control, queda = true) {
-                atras("casa-ir") { if (!MiCasa.apretar(b)) casa.runOnUiThread { casa.avisos.decir("No encuentro el BroadLink. Fijate si está enchufado y en el mismo Wi-Fi.", R.drawable.i_aviso) } }
+        val compartir = Compartir.de(casa)
+        var menu: Opciones? = null
+        fun lista(): List<Opcion> {
+            val botones = MiCasa.botones(casa)
+            val l = botones.mapTo(ArrayList()) { b ->
+                Opcion(b.nombre, R.drawable.i_control, queda = true) {
+                    atras("casa-ir") { if (!MiCasa.apretar(b)) casa.runOnUiThread { casa.avisos.decir("No encuentro el BroadLink. Fijate si está enchufado y en el mismo Wi-Fi.", R.drawable.i_aviso) } }
+                }
             }
-        } + Opcion("Agregar un botón", R.drawable.i_mover) { escribir("Nombre del botón", "Por ejemplo: Aire frío 24, Tele prender.", ::aprender) }
-        val m = Opciones(casa, ancla, "Control infrarrojo", emptyList(), if (botones.isEmpty()) "El BroadLink aprende los botones de tus controles y después los repite desde acá." else null)
-        m.actualizar(l + if (botones.isEmpty()) emptyList() else listOf(Opcion("Borrar un botón", R.drawable.i_basura, sigue = true) {
-            m.seguir("¿Cuál borro?", botones.map { b -> Opcion(b.nombre, R.drawable.i_basura, peligro = true) { MiCasa.guardarBotones(casa, MiCasa.botones(casa).filter { it.nombre != b.nombre }); casa.avisos.decir("Borrado: ${b.nombre}", R.drawable.i_check); infrarrojo() } })
-        }))
+            l += Opcion("Agregar un botón", R.drawable.i_mover) { escribir("Nombre del botón", "Por ejemplo: Aire frío 24, Tele prender.", ::aprender) }
+            if (botones.isNotEmpty()) l += Opcion("Borrar un botón", R.drawable.i_basura, sigue = true) {
+                menu?.seguir("¿Cuál borro?", MiCasa.botones(casa).map { b -> Opcion(b.nombre, R.drawable.i_basura, peligro = true) { MiCasa.borrarBoton(casa, b.nombre); casa.avisos.decir("Borrado: ${b.nombre}", R.drawable.i_check); infrarrojo() } }, "Se borra en todas tus teles.")
+            }
+            return l
+        }
+        val m = Opciones(casa, ancla, "Control infrarrojo", lista(), if (MiCasa.botones(casa).isEmpty()) "El BroadLink aprende los botones de tus controles y después los repite desde cualquiera de tus teles." else null)
+        menu = m
         casa.poner(m)
+        // Trae lo que se haya agregado o borrado en la otra tele, y le pasa lo de esta.
+        compartir.alCambiar = { casa.runOnUiThread { refrescar(m, ::lista) } }
+        compartir.saludar()
     }
 
     private fun aprender(nombre: String) {
@@ -164,7 +174,7 @@ class MiCasaMenus(private val casa: MainActivity, private val ancla: RectF?) {
                     casa.runOnUiThread { casa.avisos.fijar("Apuntá el control al BroadLink y apretá el botón una vez", R.drawable.i_control) }
                     val b = try { BroadLink.aprender(e, 25_000) { !casa.isFinishing } } catch (x: Exception) { null }
                     if (b == null) "No me llegó ningún botón. Probá más cerca." to false
-                    else { MiCasa.guardarBotones(casa, MiCasa.botones(casa).filter { it.nombre != nombre } + BotonIr(nombre, b)); "Aprendido: $nombre" to true }
+                    else { MiCasa.agregarBoton(casa, nombre, b); "Aprendido: $nombre" to true }
                 }
             }
             casa.runOnUiThread { casa.avisos.soltar(); casa.avisos.decir(texto, if (bien) R.drawable.i_check else R.drawable.i_aviso); if (bien) infrarrojo() }
