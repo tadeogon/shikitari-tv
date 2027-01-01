@@ -28,7 +28,7 @@ import kotlin.random.Random
  * sin tapa (Spotify en el Fire Stick no la manda), el nombre del tema se escribe enorme sobre tu fondo.
  * Abajo pone o saca la letra ([Karaoke]) y arriba la ajusta: con letra, el tema se acomoda a la izquierda y la letra corre a la derecha.
  *
- * Si se lo prende, se mueve al ritmo ([Ritmo]): la tapa late con el bombo y sobre la línea del avance suben y bajan barras.
+ * Si se lo prende, se mueve al ritmo ([Ritmo]): la tapa late con el bombo y la línea del avance se vuelve barras que suben y bajan.
  *
  * Para no marcar la tele, todo se corre un poco cada minuto.
  */
@@ -66,7 +66,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
     private val mover = object : Runnable {
         override fun run() {
             val vivo = MainActivity.adelante && musica.sonando && !Motor.quieto
-            val conRitmo = ritmo.andando && !ritmo.mudo
+            val conRitmo = conBarras
             if (vivo) { colores.mover(); if (dibujo.hayLetra) letra.invalidate() }
             if (conRitmo) bailar()
             postDelayed(this, if (!vivo) 500L else if (conRitmo) 40L else if (dibujo.hayLetra) 50L else 100L)
@@ -86,6 +86,9 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         colores.alpha = 0.78f + 0.22f * g
         barras.invalidate()
     }
+
+    /** Las barras ocupan el lugar de la línea del avance. */
+    private val conBarras get() = ritmo.andando && !ritmo.mudo
 
     private fun quieta() {
         ritmo.parar()
@@ -107,6 +110,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             if (!ritmo.arrancar()) casa.avisos.decir("Esta tele no deja seguir el ritmo", R.drawable.i_aviso)
         }
         dibujo.refrescarPanel()
+        dibujo.invalidate()
     }
 
     /** La persona contestó el cartel del permiso de audio. */
@@ -114,6 +118,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         if (!Ritmo.permitido(casa)) casa.avisos.decir("Sin ese permiso no puedo seguir el ritmo", R.drawable.i_info)
         else if (!ritmo.arrancar()) casa.avisos.decir("Esta tele no deja seguir el ritmo", R.drawable.i_aviso)
         dibujo.refrescarPanel()
+        dibujo.invalidate()
     }
 
     init {
@@ -260,30 +265,32 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         }
     }
 
-    /** Las barras del sonido, paradas sobre la línea del avance. */
+    /** Las barras del sonido. Van en lugar de la línea del avance: las pintadas son lo que ya sonó. */
     private inner class Barras(c: Context) : Movil(c) {
         private val pintura = Paint(Paint.ANTI_ALIAS_FLAG)
         private var largo = 0f
         private var alto = 0f
         fun poner(x: Float, y: Float, largo: Float, alto: Float) = acomodar(x, y, largo, alto) {
             translationX = x
-            translationY = y - dp(ALTO_BARRAS)
+            translationY = y - dp(ALTO_BARRAS) / 2f
             this.largo = largo
             this.alto = alto
             val luz = Fondo.actual.luz
             pintura.shader = LinearGradient(0f, 0f, max(1f, largo), 0f, intArrayOf(luz[luz.size / 2], luz[luz.size / 3], luz[1], luz[0]), null, Shader.TileMode.CLAMP)
-            pintura.alpha = 215
         }
         override fun onDraw(c: Canvas) {
-            if (!ritmo.andando || largo <= 0f) return
+            if (!conBarras || largo <= 0f) return
             val paso = largo / Ritmo.CUANTAS
-            val ancho = paso * 0.56f
-            val piso = height.toFloat()
+            val ancho = paso * 0.5f
+            val medio = height / 2f
+            val va = musica.progreso()?.let { it.first / it.second.toFloat() * Ritmo.CUANTAS } ?: Ritmo.CUANTAS.toFloat()
             for (i in 0 until Ritmo.CUANTAS) {
-                val h = ritmo.barras[i] * alto
-                if (h < 1f) continue
+                // En silencio queda un puntito: la fila nunca desaparece.
+                val h = max(ancho, ritmo.barras[i] * alto) / 2
                 val x = i * paso + (paso - ancho) / 2
-                c.drawRoundRect(x, piso - h, x + ancho, piso, ancho / 2, ancho / 2, pintura)
+                // La que está sonando se va prendiendo de a poco.
+                pintura.alpha = mezclar(56f, 255f, (va - i).coerceIn(0f, 1f)).toInt()
+                c.drawRoundRect(x, medio - h, x + ancho, medio + h, ancho / 2, ancho / 2, pintura)
             }
         }
     }
@@ -546,26 +553,29 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             c.drawText(a, 0, a.length, izq + (1 - q) * dp(38f), y, letraArtista)
 
             // El avance: la línea de Ziota.
-            if (p == null) barras.poner(izq, y + hueco, der - izq, hueco * 0.62f)
+            if (p == null) barras.poner(izq, y + hueco, der - izq, dp(ALTO_BARRAS - 4).toFloat())
             if (p != null) {
                 y += hueco
-                barras.poner(izq, y - dp(3f), der - izq, hueco * 0.62f)
-                val f = (p.first / p.second.toFloat()).coerceIn(0f, 1f)
-                pincel.shader = null
-                pincel.color = 0x2EFFFFFF
-                c.drawRoundRect(izq, y - dp(1f), der, y + dp(1f), dp(1f), dp(1f), pincel)
-                val x = izq + (der - izq) * f
-                val luz = Fondo.actual.luz
-                linea.shader = LinearGradient(izq, 0f, max(x, izq + 1), 0f, intArrayOf(luz[luz.size / 2], luz[luz.size / 3], luz[1], luz[0]), null, Shader.TileMode.CLAMP)
-                c.drawLine(izq, y, x, y, linea)
-                brillo.shader = android.graphics.RadialGradient(x, y, dp(20f), conAlfa(luz[1], 0.5f), 0x00000000, Shader.TileMode.CLAMP)
-                c.drawCircle(x, y, dp(20f), brillo)
-                pincel.color = Tono.TEXTO
-                c.drawCircle(x, y, dp(4.5f), pincel)
+                barras.poner(izq, y, der - izq, dp(ALTO_BARRAS - 4).toFloat())
+                if (!conBarras) {
+                    val f = (p.first / p.second.toFloat()).coerceIn(0f, 1f)
+                    pincel.shader = null
+                    pincel.color = 0x2EFFFFFF
+                    c.drawRoundRect(izq, y - dp(1f), der, y + dp(1f), dp(1f), dp(1f), pincel)
+                    val x = izq + (der - izq) * f
+                    val luz = Fondo.actual.luz
+                    linea.shader = LinearGradient(izq, 0f, max(x, izq + 1), 0f, intArrayOf(luz[luz.size / 2], luz[luz.size / 3], luz[1], luz[0]), null, Shader.TileMode.CLAMP)
+                    c.drawLine(izq, y, x, y, linea)
+                    brillo.shader = android.graphics.RadialGradient(x, y, dp(20f), conAlfa(luz[1], 0.5f), 0x00000000, Shader.TileMode.CLAMP)
+                    c.drawCircle(x, y, dp(20f), brillo)
+                    pincel.color = Tono.TEXTO
+                    c.drawCircle(x, y, dp(4.5f), pincel)
+                }
+                val bajo = dp(if (conBarras) 34f else 28f)
                 letraTiempo.textAlign = Paint.Align.LEFT
-                c.drawText(if (musica.sonando) minutos(p.first) else "En pausa", izq, y + dp(28f), letraTiempo)
+                c.drawText(if (musica.sonando) minutos(p.first) else "En pausa", izq, y + bajo, letraTiempo)
                 letraTiempo.textAlign = Paint.Align.RIGHT
-                c.drawText(minutos(p.second), der, y + dp(28f), letraTiempo)
+                c.drawText(minutos(p.second), der, y + bajo, letraTiempo)
             } else if (!musica.sonando) {
                 letraTiempo.textAlign = Paint.Align.LEFT
                 c.drawText("En pausa", izq, y + dp(34f), letraTiempo)
@@ -636,7 +646,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         const val PEDIDO_RITMO = 9
         private const val CON_RITMO = "musica_ritmo"
         private const val LADO = 296
-        private const val ALTO_BARRAS = 36
+        private const val ALTO_BARRAS = 32
         private const val VER_LETRA = "musica_letra"
         /** Se prende apenas antes de que se cante, para llegar a leerla. */
         private const val ANTES = 250L
