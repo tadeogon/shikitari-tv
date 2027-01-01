@@ -406,3 +406,11 @@ INSTALADA com.pachi.tv 2.0.13 (versionCode 70) en Fire Stick, 23:43 -> Success (
 PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados
 PRUEBA    Centro de control > «Mi casa» abre y ofrece «Conectar Smart Life» y «Control infrarrojo»; por adb la lista de aparatos está vacía
 PENDIENTE vincular Smart Life y probar un aparato. No se prendió ni apagó nada
+
+== 2027-01-01, 1:08 a 1:10: Ziota 2.0.15 (la publicada en GitHub) en las dos teles
+INSTALADA com.pachi.tv 2.0.15 (versionCode 72) en Fire Stick, 1:08 -> Success (estaba la 2.0.13). Compilada con -m speed
+INSTALADA com.pachi.tv 2.0.15 (versionCode 72) en Chromecast, 1:09 -> Success (estaba la 2.0.12). Compilada con -m speed
+PRUEBA    las dos teles: Ziota abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, servicio de Inicio vinculado y ninguno caído, la voz dice «conectada», sin cierres inesperados, siguen el fondo y las favoritas que se ven en el Inicio
+NOTA      instaladas por adb, no con «Actualizar Ziota». Las dos estaban en reposo y quedaron en reposo
+NOTA      Chromecast: al despertarlo por adb mostró primero la elección de perfil de Google; Ziota se abrió por adb
+PENDIENTE probar una actualización desde la propia tele, y «Mi casa» con un aparato real. El celular no se tocó
