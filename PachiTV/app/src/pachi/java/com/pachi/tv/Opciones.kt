@@ -91,7 +91,7 @@ class Opciones(
             val derecha = ancla.right + dp(18f) + anchoPanel <= r - dp(28)
             x = when {
                 derecha -> ancla.right + dp(18f)
-                ancla.width() > dp(400f) -> ancla.right - anchoPanel - dp(10f)
+                ancla.width() > dp(400f) && ancla.left - dp(18f) - anchoPanel < dp(28) -> ancla.right - anchoPanel - dp(10f)
                 else -> ancla.left - dp(18f) - anchoPanel
             }.toInt()
             y = (ancla.centerY() - altoPanel / 2f).toInt().coerceIn(dp(28), b - altoPanel - dp(28))

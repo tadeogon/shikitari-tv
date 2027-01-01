@@ -26,7 +26,7 @@ import kotlin.random.Random
  * Música en pantalla: si suena música y no se toca el control por 10 segundos, el tema ocupa toda la tele.
  * El avance del tema es la línea de Ziota, estirada de lado a lado. Con la tapa del disco, el fondo toma sus colores;
  * sin tapa (Spotify en el Fire Stick no la manda), el nombre del tema se escribe enorme sobre tu fondo.
- * Abajo pone o saca la letra ([Karaoke]): con letra, el tema se acomoda a la izquierda y la letra corre a la derecha.
+ * Abajo pone o saca la letra ([Karaoke]) y arriba la ajusta: con letra, el tema se acomoda a la izquierda y la letra corre a la derecha.
  *
  * Para no marcar la tele, todo se corre un poco cada minuto.
  */
@@ -108,12 +108,14 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             KeyEvent.KEYCODE_DPAD_LEFT -> { musica.anterior(); dibujo.pulsar(0) }
             KeyEvent.KEYCODE_DPAD_RIGHT -> { musica.siguiente(); dibujo.pulsar(2) }
             KeyEvent.KEYCODE_DPAD_DOWN -> dibujo.alternarLetra()
+            KeyEvent.KEYCODE_DPAD_UP -> if (!dibujo.ajustar()) casa.sacar(this)
             else -> casa.sacar(this)
         }
         return true
     }
 
     override fun ok() { musica.alternar(); dibujo.pulsar(1) }
+    override fun larga() = dibujo.ajustar()
     override fun otra(codigo: Int): Boolean { casa.sacar(this); return true }
 
     /** Los colores de la tapa, que van y vienen despacito. Al moverse no se vuelve a dibujar: la tele solo la corre. */
@@ -152,7 +154,9 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
 
         // ---------- La letra ----------
         private var conLetra = casa.getSharedPreferences("launcher", Context.MODE_PRIVATE).getBoolean(VER_LETRA, true)
+        private var hallada: Karaoke.Letra? = null
         private var canto: List<Karaoke.Renglon> = emptyList()
+        private var paso = 75f
         private var cantoArmado: List<StaticLayout> = emptyList()
         /** De qué tema es la letra que se pidió. */
         private var pedida: String? = null
@@ -191,25 +195,55 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             val cual = "$titulo|$artista|${dura / 1000}"
             if (cual == pedida) return
             pedida = cual
-            canto = emptyList()
+            olvidarLetra()
             buscando = true
             sinRed = false
             Karaoke.buscar(casa, titulo, musica.artista, musica.disco, dura) { l ->
                 if (pedida != cual) return@buscar
                 buscando = false
                 sinRed = l == null
-                canto = l ?: emptyList()
-                cantoArmado = canto.map { parrafo(it.texto.ifEmpty { "· · ·" }, letraCanto, dp(ANCHO_LETRA), 1.1f) }
-                actual = -2
+                hallada = l
+                armarCanto()
                 if (canto.isNotEmpty()) { cambio.poner(0f); cambio.ir(1f) } else avisar()
                 invalidate()
             }
         }
 
+        private fun olvidarLetra() { hallada = null; canto = emptyList() }
+
+        private fun armarCanto() {
+            canto = hallada?.renglones ?: emptyList()
+            cantoArmado = canto.map { parrafo(it.texto.ifEmpty { "· · ·" }, letraCanto, dp(ANCHO_LETRA), 1.1f) }
+            paso = Karaoke.paso(canto)
+            actual = -2
+        }
+
+        /** El panel para acomodar la letra de este tema. Se ve al costado, con la letra andando. false si no hay letra a la vista. */
+        fun ajustar(): Boolean {
+            if (!hayLetra) return false
+            var menu: Opciones? = null
+            fun hacer(que: (Karaoke.Letra) -> Unit) { hallada?.let { que(it); menu?.actualizar(opciones { q -> hacer(q) }) } }
+            val x = width - dp(64f) - dp(ANCHO_LETRA)
+            menu = Opciones(casa, RectF(x - dp(16f), dp(76f), width - dp(40f), height - dp(40f)), "Ajustar la letra", opciones { hacer(it) }, "Queda guardado para este tema.", ancho = 320)
+            casa.poner(menu)
+            return true
+        }
+
+        private fun opciones(hacer: ((Karaoke.Letra) -> Unit) -> Unit): List<Opcion> {
+            val l = hallada ?: return emptyList()
+            val s = String.format(java.util.Locale("es", "AR"), "%.1f s", abs(l.corrida) / 1000f)
+            return listOfNotNull(
+                Opcion("Va atrasada: adelantarla", R.drawable.i_adelante, if (l.corrida > 0) "+$s" else null, queda = true) { hacer { it.correr(500) } },
+                Opcion("Va adelantada: atrasarla", R.drawable.i_reloj, if (l.corrida < 0) "−$s" else null, queda = true) { hacer { it.correr(-500) } },
+                if (l.versiones.size > 1) Opcion("Probar otra letra", R.drawable.i_reiniciar, "${l.cual + 1} de ${l.versiones.size}", queda = true) { hacer { it.otra(); armarCanto() } } else null,
+                Opcion("Dejarla como vino", R.drawable.i_check, queda = true) { hacer { it.correr(0) } },
+            )
+        }
+
         private fun pista() = when {
             !conLetra -> "Abajo: poner la letra"
             canto.isNotEmpty() && musica.posicion() == null -> "La app no dice por dónde va el tema"
-            canto.isNotEmpty() -> "Abajo: sacar la letra"
+            canto.isNotEmpty() -> "Abajo: sacar la letra. Arriba: ajustarla"
             buscando -> "Buscando la letra…"
             sinRed -> "No pude buscar la letra"
             else -> "No encontré la letra de este tema"
@@ -226,7 +260,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             }
             if (otro) {
                 pedida = null
-                canto = emptyList()
+                olvidarLetra()
                 cambio.poner(0f)
                 cambio.ir(1f)
             }
@@ -381,7 +415,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
 
         /** La letra: el renglón de ahora se va pintando mientras se canta. */
         private fun cantar(c: Canvas, w: Float, h: Float, q: Float) {
-            val pos = musica.posicion() ?: return
+            val pos = (musica.posicion() ?: return) + ANTES + (hallada?.corrida ?: 0)
             val i = canto.indexOfLast { it.desde <= pos }
             val x = w - dp(64f) - dp(ANCHO_LETRA)
             val hueco = dp(20f)
@@ -419,7 +453,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         private fun cuanto(k: Int, pos: Long): Float {
             val r = canto[k]
             val hasta = canto.getOrNull(k + 1)?.desde ?: (r.desde + 4000)
-            val dura = min((hasta - r.desde) * 0.92f, 900f + r.texto.length * 110f).coerceAtLeast(1f)
+            val dura = min((hasta - r.desde) * 0.92f, 400f + r.texto.length * paso).coerceAtLeast(1f)
             return ((pos - r.desde) / dura).coerceIn(0f, 1f)
         }
 
@@ -441,6 +475,8 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
 
     private companion object {
         const val VER_LETRA = "musica_letra"
+        /** Se prende apenas antes de que se cante, para llegar a leerla. */
+        const val ANTES = 250L
         const val ANCHO_COSTADO = 272f
         const val ANCHO_LETRA = 500
     }
