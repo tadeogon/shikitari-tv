@@ -22,8 +22,8 @@ android {
         create("pachi") {
             dimension = "marca"
             applicationId = "com.pachi.tv"
-            versionCode = 74
-            versionName = "2.0.17"
+            versionCode = 75
+            versionName = "2.0.18"
             proguardFile("reglas-pachi.pro")
         }
         create("trabajo") {

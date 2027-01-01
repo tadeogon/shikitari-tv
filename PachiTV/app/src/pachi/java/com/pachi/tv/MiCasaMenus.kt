@@ -43,7 +43,7 @@ class MiCasaMenus(private val casa: MainActivity, private val ancla: RectF?) {
             if (aparatos.isNotEmpty()) l += Opcion("Configurar", R.drawable.i_ajustes) { configurar() }
             return l
         }
-        val m = Opciones(casa, ancla, "Mi casa", lista(), if (MiCasa.lista(casa).isEmpty()) "Para manejar desde acá el foco y los enchufes, conectá tu cuenta de Smart Life." else null)
+        val m = Opciones(casa, ancla, "Mi casa", lista(), if (MiCasa.lista(casa).isEmpty()) "Para manejar desde acá el foco y los enchufes, conectá tu cuenta de Smart Life." else null, ancho = 400)
         menu = m
         casa.poner(m)
         atras("casa-mirar") {

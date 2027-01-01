@@ -21,6 +21,7 @@ class Opciones(
     titulo: String?,
     lista: List<Opcion>,
     explicacion: String? = null,
+    ancho: Int = if (ancla != null) 280 else 340,
 ) : Capa(casa) {
 
     private class Hoja(val titulo: String?, val explicacion: String?, val lista: List<Opcion>, val elegida: Int)
@@ -31,7 +32,7 @@ class Opciones(
     private val panel = View(casa).deUnaCapa().apply { background = pastilla(Fondo.actual.panel or 0xFF000000.toInt(), dp(18f)) }
     private val sombra = Sombra(casa, ancla)
     private val margen = dp(8)
-    private val anchoPanel = dp(if (ancla != null) 280 else 340)
+    private val anchoPanel = dp(ancho)
     private var altoPanel = 0
     private var desdeX = 0f
 

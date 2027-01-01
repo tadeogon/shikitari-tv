@@ -33,8 +33,14 @@ import kotlin.random.Random
 class MusicaPantalla(casa: MainActivity) : Capa(casa) {
 
     private val musica = casa.musica
+    private val colores = Colores(casa)
     private val dibujo = Dibujo(casa)
-    private val hora = Hora(casa, 22f, Letra.Tipo.TITULO).apply { alpha = 0.7f }
+    /** La letra va en su propia vista: es lo único que se vuelve a dibujar seguido. */
+    private val letra = object : View(casa) {
+        override fun onDraw(c: Canvas) = dibujo.dibujarLetra(c)
+    }
+    private val todo = android.widget.FrameLayout(casa).apply { addView(dibujo, llenar()); addView(letra, llenar()) }
+    private val hora = Hora(casa, 22f, Letra.Tipo.TITULO).apply { alpha = 0.7f; deUnaCapa() }
     private var segundos = 0
     private val alCambiar: () -> Unit = { dibujo.leer() }
 
@@ -43,21 +49,33 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             hora.poner(Hora.ahora(casa))
             dibujo.repasar()
             if (++segundos % 60 == 0) {
-                dibujo.animate().translationX(Random.nextInt(-dp(16), dp(16)).toFloat()).translationY(Random.nextInt(-dp(12), dp(12)).toFloat()).setDuration(4000).start()
+                todo.animate().translationX(Random.nextInt(-dp(16), dp(16)).toFloat()).translationY(Random.nextInt(-dp(12), dp(12)).toFloat()).setDuration(4000).start()
             }
             postDelayed(this, 1000)
         }
     }
 
+    /** Un solo reloj para lo que se mueve: 20 veces por segundo la letra, 10 los colores. Quieto o atrás de otra app, casi nada. */
+    private val mover = object : Runnable {
+        override fun run() {
+            val vivo = MainActivity.adelante && musica.sonando && !Motor.quieto
+            if (vivo) { colores.mover(); if (dibujo.hayLetra) letra.invalidate() }
+            postDelayed(this, if (!vivo) 500L else if (dibujo.hayLetra) 50L else 100L)
+        }
+    }
+
     init {
-        addView(dibujo, llenar())
+        addView(colores)
+        addView(todo, llenar())
         addView(hora)
         hora.poner(Hora.ahora(casa), false)
         dibujo.leer()
     }
 
     override fun onLayout(cambio: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        dibujo.layout(0, 0, r, b)
+        colores.layout(0, 0, r + dp(160), b + dp(108))
+        todo.measure(MeasureSpec.makeMeasureSpec(r, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(b, MeasureSpec.EXACTLY))
+        todo.layout(0, 0, r, b)
         hora.measure(0, 0)
         hora.layout(r - dp(Medida.MARGEN) - hora.measuredWidth, dp(32), r - dp(Medida.MARGEN), dp(32) + hora.measuredHeight)
     }
@@ -74,11 +92,13 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         dibujo.avisar()
         musica.alCambiar += alCambiar
         post(tic)
+        post(mover)
     }
 
     override fun alCerrar() {
         musica.alCambiar -= alCambiar
         removeCallbacks(tic)
+        removeCallbacks(mover)
     }
 
     override fun marcar(saltar: Boolean) = casa.linea.apagar()
@@ -96,11 +116,23 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
     override fun ok() { musica.alternar(); dibujo.pulsar(1) }
     override fun otra(codigo: Int): Boolean { casa.sacar(this); return true }
 
+    /** Los colores de la tapa, que van y vienen despacito. Al moverse no se vuelve a dibujar: la tele solo la corre. */
+    private inner class Colores(c: Context) : View(c) {
+        private val pintura = Paint(Paint.FILTER_BITMAP_FLAG)
+        var imagen: Bitmap? = null
+            set(b) { field = b; invalidate() }
+        fun mover() {
+            val vuelta = SystemClock.uptimeMillis() % 48_000 / 48_000.0 * 2 * PI
+            translationX = -dp(20f) - dp(60f) * (1 + sin(vuelta).toFloat())
+            translationY = -dp(20f) - dp(34f) * (1 + sin(vuelta * 2).toFloat())
+        }
+        override fun onDraw(c: Canvas) { imagen?.let { c.drawBitmap(it, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), pintura) } }
+    }
+
     private inner class Dibujo(c: Context) : View(c) {
         private var titulo = ""
         private var artista = ""
         private var tapa: Bitmap? = null
-        private var ambiente: Bitmap? = null
         private val letraTitulo = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Letra.de(c, Letra.Tipo.TITULO); color = Tono.TEXTO }
         private val letraArtista = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Letra.de(c, Letra.Tipo.TEXTO); color = Tono.SUAVE }
         private val letraTiempo = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Letra.de(c, Letra.Tipo.MEDIO); color = Tono.TENUE; textSize = dp(14f) }
@@ -110,7 +142,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         private val linea = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; strokeWidth = dp(3f) }
         private val brillo = Paint(Paint.ANTI_ALIAS_FLAG)
         private val controles = arrayOf(R.drawable.i_anterior_lleno, R.drawable.i_pausa_lleno, R.drawable.i_siguiente_lleno, R.drawable.i_play_lleno).map { c.getDrawable(it)!!.mutate() }
-        private val cambio = Vaiven(1f, 0.6f, 1f) { invalidate() }
+        private val cambio = Vaiven(1f, 0.6f, 1f) { invalidate(); letra.invalidate() }
         private var pulsado = -1
         private val pulso = Vaiven(0f, 0.9f, 1f) { invalidate() }
 
@@ -127,15 +159,16 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         private var buscando = false
         private var sinRed = false
         private var pistaHasta = 0L
-        private val corrido = Vaiven(0f, 0.7f, 1f, 0.3f) { invalidate() }
+        private val corrido = Vaiven(0f, 0.7f, 1f, 0.3f) { letra.invalidate() }
         private var actual = -2
-        private val hayLetra get() = conLetra && canto.isNotEmpty() && musica.posicion() != null
+        val hayLetra get() = conLetra && canto.isNotEmpty() && musica.posicion() != null
 
         fun pulsar(i: Int) { pulsado = i; pulso.poner(1f); pulso.ir(0f) }
 
         fun repasar() {
             pedirLetra()
             invalidate()
+            letra.invalidate()
         }
 
         /** Muestra por unos segundos qué hace el botón de abajo. */
@@ -189,7 +222,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             contentDescription = "Suena $titulo, $artista"
             if (musica.tapa !== tapa) {
                 tapa = musica.tapa
-                ambiente = tapa?.let { ambientar(it) }
+                colores.imagen = tapa?.let { ambientar(it) }
             }
             if (otro) {
                 pedida = null
@@ -245,38 +278,28 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             val w = width.toFloat()
             val h = height.toFloat()
             val ahora = SystemClock.uptimeMillis()
-            ambiente?.let {
-                // Los colores de la tapa van y vienen despacito.
-                val vuelta = if (Motor.quieto) 0.0 else ahora % 48_000 / 48_000.0 * 2 * PI
-                val mx = dp(60f) * (1 + sin(vuelta).toFloat())
-                val my = dp(34f) * (1 + sin(vuelta * 2).toFloat())
-                pinturaTapa.shader = null
-                pinturaTapa.alpha = 255
-                c.drawBitmap(it, null, RectF(-dp(20f) - mx, -dp(20f) - my, w + dp(140f) - mx, h + dp(88f) - my), pinturaTapa)
-            }
             val q = cambio.valor.coerceIn(0f, 1f)
-            val letra = hayLetra
-            if (letra) alCostado(c, h, q) else grande(c, w, h, q)
-            if (letra) cantar(c, w, h, q)
+            val conLetra = hayLetra
+            if (conLetra) alCostado(c, h, q) else grande(c, w, h, q)
 
             // Al usar el control, muestra qué hizo.
             if (pulso.valor > 0.01f && pulsado >= 0) {
                 val d = if (pulsado == 1 && musica.sonando) controles[3] else controles[pulsado]
                 val v = pulso.valor
                 val l = dp(20f) * (1 + (1 - v) * 0.25f)
-                val x = if (letra) dp(64f) + dp(ANCHO_COSTADO) / 2 else w / 2
+                val x = if (conLetra) dp(64f) + dp(ANCHO_COSTADO) / 2 else w / 2
                 d.setTint(conAlfa(Tono.TEXTO, min(1f, v * 1.6f)))
                 d.setBounds((x - l).toInt(), (h - dp(58f) - l).toInt(), (x + l).toInt(), (h - dp(58f) + l).toInt())
                 d.draw(c)
             } else if (ahora < pistaHasta) {
                 letraTiempo.textAlign = Paint.Align.LEFT
                 letraTiempo.alpha = (min(1f, (pistaHasta - ahora) / 600f) * 148).toInt()
-                c.drawText(pista(), dp(if (letra) 64f else 96f), h - dp(30f), letraTiempo)
+                c.drawText(pista(), dp(if (conLetra) 64f else 96f), h - dp(30f), letraTiempo)
                 letraTiempo.alpha = 148
             }
-            // Con la letra o los colores moviéndose, 25 cuadros por segundo; si no, el reloj de un segundo alcanza.
-            if (isShown && !Motor.quieto && musica.sonando) { if (letra) postInvalidateDelayed(40) else if (ambiente != null) postInvalidateDelayed(80) }
         }
+
+        fun dibujarLetra(c: Canvas) { if (hayLetra) cantar(c, width.toFloat(), height.toFloat(), cambio.valor.coerceIn(0f, 1f)) }
 
         /** Sin letra: la tapa grande y el tema al lado; sin tapa, el nombre enorme. */
         private fun grande(c: Canvas, w: Float, h: Float, q: Float) {
