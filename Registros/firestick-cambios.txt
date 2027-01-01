@@ -414,3 +414,10 @@ PRUEBA    las dos teles: Ziota abre, el botón Inicio vuelve a Ziota desde los a
 NOTA      instaladas por adb, no con «Actualizar Ziota». Las dos estaban en reposo y quedaron en reposo
 NOTA      Chromecast: al despertarlo por adb mostró primero la elección de perfil de Google; Ziota se abrió por adb
 PENDIENTE probar una actualización desde la propia tele, y «Mi casa» con un aparato real. El celular no se tocó
+
+== 2027-01-01, 13:04: Ziota 2.0.16 en las dos teles
+INSTALADA com.pachi.tv 2.0.16 (versionCode 73) en Fire Stick y Chromecast, 13:04 -> Success (estaba la 2.0.15). Compilada con -m speed
+PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados. En el Chromecast siguió la música
+PRUEBA    los 3 botones del BroadLink aparecen en el Fire Stick (Mi casa > Control infrarrojo) sin haberlos cargado ahí. No se apretó ninguno
+FALLA     Chromecast, música en pantalla: los títulos largos se salen por la derecha
+PENDIENTE ver por qué la música en pantalla no aparece sola en el Fire Stick: falta mirarlo con música sonando. Su protector es el de Shikitari TV, no el de Ziota
