@@ -327,7 +327,7 @@ class MainActivity : Activity() {
         Categoria.values().filter { it != Categoria.JUEGOS && Apps.de(this, it).isNotEmpty() }.forEach { secciones += it.name to it.titulo }
         poner(Menu(this, secciones, inicio.seccionElegida(), listOf(
             Opcion("Centro de control", R.drawable.i_control) { abrirCentro() },
-            Opcion("Prender PC", R.drawable.i_pc) { menuPcs(null) },
+            Opcion("Computadoras", R.drawable.i_pc) { menuPcs(null) },
             Opcion("Ajustes", R.drawable.i_ajustes) { abrirAjustes() },
         )))
     }
@@ -548,7 +548,7 @@ class MainActivity : Activity() {
             Intent(Intent.ACTION_SEARCH).setPackage(youtube.pkg).putExtra("query", busca))
     }
 
-    // ---------- Prender PC y dormir ----------
+    // ---------- Computadoras y dormir ----------
 
     /** Las computadoras de la casa. Se abre al toque; si están prendidas o no aparece apenas contestan. */
     fun menuPcs(ancla: RectF?) {
@@ -562,7 +562,7 @@ class MainActivity : Activity() {
         fun lista() = pcs.mapIndexed { i, pc ->
             Opcion(pc.nombre, R.drawable.i_pc, when { pc.ip.isBlank() -> null; estados[i] == null -> "Mirando…"; estados[i] == true -> "Prendida"; else -> "Apagada" }) { if (estados[i] == true && pc.mac in codigos) menuPrendida(pc, codigos.getValue(pc.mac), ancla) else prenderPc(pc, estados[i] == true) }
         }
-        val menu = Opciones(this, ancla, "Prender PC", lista())
+        val menu = Opciones(this, ancla, "Computadoras", lista())
         poner(menu)
         pcs.forEachIndexed { i, pc ->
             if (pc.ip.isNotBlank()) Thread({

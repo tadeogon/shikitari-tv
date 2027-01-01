@@ -76,4 +76,33 @@ object Apagar {
         }
         return Respuesta.CALLADA
     }
+
+    /** Si en el último minuto la PC ya aceptó una orden de apagarse (la pudo mandar la otra tele o el celular). */
+    fun yaSeApaga(codigo: String): Boolean = try {
+        val c = URL("$servidor/wolp_$codigo/json?poll=1&since=60s").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 3_000
+            c.readTimeout = 3_000
+            val ordenes = HashMap<String, String>()
+            var apagando = false
+            c.inputStream.bufferedReader().forEachLine { renglon ->
+                try {
+                    val ev = JSONObject(renglon)
+                    val m = JSONObject(ev.optString("message"))
+                    if (m.optString("from") == "phone") ordenes[ev.optString("id")] = m.optString("cmd")
+                    else if (m.optString("from") == "pc" && m.optString("st") == "ok") when (ordenes[m.optString("re")]) {
+                        "shutdown" -> apagando = true
+                        "cancel" -> apagando = false
+                    }
+                } catch (e: JSONException) {
+                    // Un aviso que no es nuestro.
+                }
+            }
+            apagando
+        } finally {
+            c.disconnect()
+        }
+    } catch (e: IOException) {
+        false
+    }
 }

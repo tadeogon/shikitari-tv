@@ -19,7 +19,7 @@ import java.util.zip.ZipOutputStream
  *
  *   content read --uri content://com.pachi.tv.puente/apps
  *   content read --uri 'content://com.pachi.tv.puente/caras?p=com.disney.disneyplus,com.stremio.one'
- *   content read --uri content://com.pachi.tv.puente/pcs      (las computadoras de «Prender PC»)
+ *   content read --uri content://com.pachi.tv.puente/pcs      (las computadoras de «Computadoras»)
  *   content call --uri content://com.pachi.tv.puente --method pcs --arg '{"pcs":[…],"clave":"…","secreto":"…"}'
  *   content call --uri content://com.pachi.tv.puente --method voz      (cómo está la conexión de [Voz])
  */

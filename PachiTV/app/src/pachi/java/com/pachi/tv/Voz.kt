@@ -214,7 +214,12 @@ object Voz {
     /** null si la PC aceptó. Google no espera mucho: si en 4 segundos no contestó, es que está apagada o sin internet. */
     private fun apagar(pc: Pcs.Pc): String? {
         val codigo = codigos[pc.mac] ?: return "Falta cargar su código de apagado"
-        return if (Apagar.mandar(codigo, "shutdown", 4_000) == Apagar.Respuesta.BIEN) null else "La computadora no contesta"
+        return when (Apagar.mandar(codigo, "shutdown", 4_000)) {
+            Apagar.Respuesta.BIEN -> null
+            // Con dos teles en casa el pedido le llega a las dos: la que llega segunda recibe un «no» porque ya se está apagando.
+            Apagar.Respuesta.MAL -> if (Apagar.yaSeApaga(codigo)) null else "La computadora no aceptó"
+            else -> "La computadora no contesta"
+        }
     }
 
     /** Qué contestar, o null si no hay nada que contestar. Lo que no viene firmado con el secreto se ignora. */

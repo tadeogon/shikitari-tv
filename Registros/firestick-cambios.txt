@@ -389,3 +389,5 @@ PRUEBA    Chromecast: el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi
 PRUEBA    reposo (las dos teles dormidas por adb a las 20:22): la voz sigue «conectada» a los 2 y a los 15 min, y adb respondió en todas. El Fire Stick siguió dormido
 NOTA      Chromecast: figuró despierto justo después de la consulta de los 2 min y con el protector a los 15. No se sabe si lo despertó la consulta u otra cosa: sus 15 min no son de reposo completo
 PENDIENTE la medición de los 40 min: la PC se reinició a las 20:57 y cortó la prueba. Las teles no se volvieron a despertar
+
+2026-12-31 23:22 - Voz en reposo (solo consulta, sin cambios): Fire Stick dormido unas 3 h y Chromecast unas 2 h 27 min, las dos con la voz «conectada» (Ziota 2.0.11).

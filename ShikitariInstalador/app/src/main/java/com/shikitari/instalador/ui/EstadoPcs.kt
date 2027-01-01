@@ -189,7 +189,7 @@ class EstadoPcs(private val app: EstadoApp) {
                     "Pasar a ${tele.nombre}",
                     when {
                         suyas == null -> "La lista de la tele se reemplaza por esta. Si allá tenés alguna que acá no está, se borra."
-                        sePierden.isEmpty() -> "En «Prender PC» de la tele van a quedar estas mismas computadoras."
+                        sePierden.isEmpty() -> "En «Computadoras» de la tele van a quedar estas mismas computadoras."
                         else -> "La tele tiene ${sePierden.joinToString(" y ") { it.nombre }}, que acá no está. Se va a borrar de la tele."
                     } + if (suyas == null) " Se abre la pantalla de inicio de la tele, así que corta lo que estén viendo." else "",
                     "Pasar", peligro = sePierden.isNotEmpty(),
