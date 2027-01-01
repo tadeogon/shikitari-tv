@@ -11,6 +11,8 @@ import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.StatFs
 import android.provider.Settings
 import java.util.Locale
@@ -113,8 +115,27 @@ class Sistema(private val casa: MainActivity) {
      * Si lo que pasó es que se eligió otra pantalla de la casa (desde la app del celular), queda esa.
      */
     fun asegurarServicioInicio() {
+        despertarServicioInicio()
         if (!Apps.prefs(casa).getBoolean("boton_inicio", false) || !puedeAjustar()) return
         if (!servicioInicioActivo() && servicios().none(::esDeOtraPantalla)) ponerServicio(true)
+    }
+
+    private val espera = Handler(Looper.getMainLooper())
+    private var despertado = false
+
+    /**
+     * Android puede cerrar a Ziota y dejar su servicio anotado como prendido pero sin arrancarlo más (pasa al cambiarle el
+     * permiso para instalar): Inicio queda sin abrir Ziota. Si a los 10 segundos no arrancó, se apaga y se vuelve a prender.
+     */
+    private fun despertarServicioInicio() {
+        espera.removeCallbacksAndMessages(null)
+        if (despertado || InicioService.funcionando || !puedeAjustar()) return
+        espera.postDelayed({
+            if (InicioService.funcionando || !servicioInicioActivo()) return@postDelayed
+            despertado = true
+            ponerServicio(false)
+            espera.postDelayed({ ponerServicio(true) }, 800)
+        }, 10_000)
     }
 
     /** Prende o apaga el servicio que trae a Ziota con el botón Inicio. */

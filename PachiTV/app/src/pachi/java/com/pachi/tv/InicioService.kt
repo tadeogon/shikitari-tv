@@ -33,6 +33,7 @@ class InicioService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         vivo = true
+        funcionando = true
         // Se anota que estaba prendido, para volver a prenderlo si una actualización lo apaga (ReceptorActualizacion).
         getSharedPreferences("launcher", MODE_PRIVATE).edit().putBoolean("servicio_antes", true).apply()
         val sueño = IntentFilter(Intent.ACTION_DREAMING_STARTED).apply { addAction(Intent.ACTION_DREAMING_STOPPED) }
@@ -53,6 +54,7 @@ class InicioService : AccessibilityService() {
 
     override fun onDestroy() {
         vivo = false
+        funcionando = false
         Voz.conServicio = false
         Voz.parar()
         lector?.destroy()
@@ -238,6 +240,9 @@ class InicioService : AccessibilityService() {
     }
 
     companion object {
+        /** El sistema lo arrancó de verdad (en los ajustes puede figurar prendido y no estar andando). */
+        @Volatile var funcionando = false
+
         /** Si el botón siguió de largo: lo que tarda el sistema en pedir su pantalla. Antes de eso, Ziota quedaría abajo. */
         const val ESPERA = 40L
 

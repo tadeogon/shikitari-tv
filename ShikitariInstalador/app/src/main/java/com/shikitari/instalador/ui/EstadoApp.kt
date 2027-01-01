@@ -541,12 +541,17 @@ class EstadoApp(contextoActividad: Context) {
      */
     private fun darRegistro() = tv.leerSuave("[ \"$(getprop ro.product.manufacturer)\" = Amazon ] && pm grant ${AccionesTv.PACHI.paquete} android.permission.READ_LOGS", 10)
 
-    /** Para que Ziota se pueda actualizar sola desde la tele, sin que haya que buscar el permiso en los ajustes. */
+    /**
+     * Para que Ziota se pueda actualizar sola desde la tele, sin que haya que buscar el permiso en los ajustes.
+     * Al cambiarlo Android cierra a Ziota y deja sordo su servicio de Inicio: va antes de instalarla (que lo rearma) o,
+     * si es nueva, antes de prenderle el botón Inicio.
+     */
     private fun dejarActualizarse() = tv.leerSuave("appops set ${AccionesTv.PACHI.paquete} REQUEST_INSTALL_PACKAGES allow", 10)
 
     fun todoZiota(): String {
         darRegistro()
-        return listOf(acciones.instalarModelo(AccionesTv.PACHI), acciones.prepararModelo(AccionesTv.PACHI), inicioZiota()).also { dejarActualizarse() }.joinToString("\n")
+        dejarActualizarse()
+        return listOf(acciones.instalarModelo(AccionesTv.PACHI), acciones.prepararModelo(AccionesTv.PACHI).also { dejarActualizarse() }, inicioZiota()).joinToString("\n")
     }
 
     /** El botón Inicio abre Ziota. */
