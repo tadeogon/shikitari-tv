@@ -68,25 +68,24 @@ object Karaoke {
         val segundos = dura / 1000.0
         val nombre = limpio(titulo)
         val quien = artista.split(",", ";", " & ", " feat", " ft.").first().trim()
-        val halladas = ArrayList<List<Renglon>>()
+        val halladas = ArrayList<Hallada>()
         var hubo = false
         var falla: IOException? = null
         for (a in listOf(titulo to artista, nombre to quien).distinct()) {
             val p = "get?track_name=${a.first.url()}&artist_name=${a.second.url()}" + (if (disco.isBlank()) "" else "&album_name=${disco.url()}") + if (segundos in 1.0..3600.0) "&duration=${Math.round(segundos)}" else ""
-            try { pedir(p)?.let { JSONObject(it) }?.tiempos()?.let { halladas += it } ; hubo = true } catch (e: IOException) { falla = e }
+            try { pedir(p)?.let { JSONObject(it) }?.hallada()?.let { halladas += it } ; hubo = true } catch (e: IOException) { falla = e }
             if (halladas.isNotEmpty()) break
         }
-        // Las demás que hay del mismo tema: valen si duran casi lo mismo, porque si no es otra grabación y los tiempos no coinciden.
+        // Las demás que hay del mismo tema, también las de otra duración: sirven para descubrir una mal rotulada.
         try {
             val l = JSONArray(pedir("search?track_name=${nombre.url()}&artist_name=${quien.url()}") ?: "[]")
             hubo = true
-            (0 until l.length()).map { l.getJSONObject(it) }.filter { segundos <= 0 || abs(it.optDouble("duration", 0.0) - segundos) <= 2.5 }
-                .sortedBy { abs(it.optDouble("duration", 0.0) - segundos) }.mapNotNullTo(halladas) { it.tiempos() }
+            (0 until l.length()).mapNotNullTo(halladas) { l.getJSONObject(it).hallada() }
         } catch (e: IOException) {
             falla = e
         }
         if (halladas.isEmpty() && (!hubo || falla != null)) throw falla ?: IOException("Sin respuesta")
-        val letra = Letra(archivo, ordenar(halladas), 0, 0)
+        val letra = Letra(archivo, ordenar(halladas, segundos), 0, 0)
         if (letra.versiones.isNotEmpty()) {
             carpeta.listFiles()?.sortedByDescending { it.lastModified() }?.drop(GUARDADAS)?.forEach { it.delete() }
             if (falla == null) letra.guardar()
@@ -94,11 +93,25 @@ object Karaoke {
         return letra
     }
 
-    /** Las sube gente, y algunas están corridas. Va primero la que dice lo mismo que más de las otras; las repetidas se sacan. */
-    internal fun ordenar(l: List<List<Renglon>>): List<List<Renglon>> {
-        val votos = l.map { a -> l.count { b -> a !== b && parecidas(a, b) } }
+    internal class Hallada(val id: Long, val dura: Double, val renglones: List<Renglon>)
+
+    /**
+     * Las letras las sube gente y algunas son de otra grabación (el video, por ejemplo), aunque digan durar lo mismo. De las
+     * que dicen durar lo que dura el tema, va primero la que termina antes que el tema, no coincide con las de otra duración,
+     * dice lo mismo que más de las otras y dura más parecido. Las repetidas se sacan.
+     */
+    internal fun ordenar(todas: List<Hallada>, segundos: Double): List<List<Renglon>> {
+        val l = todas.distinctBy { it.id }
+        fun cerca(h: Hallada) = segundos <= 0 || abs(h.dura - segundos) <= 2.5
+        val (sirven, ajenas) = l.partition(::cerca)
+        val orden = sirven.sortedWith(compareBy(
+            { segundos > 0 && it.renglones.last().desde > (segundos + 1) * 1000 },
+            { a -> ajenas.any { parecidas(a.renglones, it.renglones) } },
+            { a -> -sirven.count { it !== a && parecidas(a.renglones, it.renglones) } },
+            { abs(it.dura - segundos) },
+        ))
         val salida = ArrayList<List<Renglon>>()
-        for (i in l.indices.sortedByDescending { votos[it] }) if (salida.none { parecidas(it, l[i]) }) salida += l[i]
+        for (h in orden) if (salida.none { parecidas(it, h.renglones) }) salida += h.renglones
         return salida.take(5)
     }
 
@@ -118,7 +131,8 @@ object Karaoke {
         return if (r.size < 4) 75f else (r[r.size / 4] * 1.05f).coerceIn(35f, 140f)
     }
 
-    private fun JSONObject.tiempos() = if (isNull("syncedLyrics")) null else leer(optString("syncedLyrics")).takeIf { it.isNotEmpty() }
+    private fun JSONObject.hallada() = if (isNull("syncedLyrics")) null else
+        leer(optString("syncedLyrics")).takeIf { it.isNotEmpty() }?.let { Hallada(optLong("id"), optDouble("duration", 0.0), it) }
     private fun String.url() = URLEncoder.encode(this, "UTF-8")
 
     /** El nombre pelado: sin «Remastered 2011», «En vivo», «(feat. …)». */
