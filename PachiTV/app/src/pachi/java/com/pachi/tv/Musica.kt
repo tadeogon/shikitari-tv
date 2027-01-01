@@ -68,6 +68,8 @@ class Musica(private val contexto: Context) {
         private set
     var artista = ""
         private set
+    var disco = ""
+        private set
     var tapa: Bitmap? = null
         private set
 
@@ -125,7 +127,9 @@ class Musica(private val contexto: Context) {
         // Lo que está sonando siempre cuenta, aunque la app (como SmartTube) no diga el nombre del tema.
         // La sesión actual sigue valiendo mientras carga o cambia de tema, para que la isla no parpadee.
         // De las demás en pausa, solo las que dicen qué tema tienen: algunas apps dejan sesiones viejas vacías.
-        val elegido = sesiones.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        // Si dos dicen que suenan, la que tiene nombre: la de YouTube del Fire Stick a veces queda colgada, sin nada.
+        val suenan = sesiones.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        val elegido = suenan.firstOrNull { !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() } ?: suenan.firstOrNull()
             ?: sesiones.firstOrNull { it.sessionToken == controlador?.sessionToken && it.playbackState?.state in DE_PASO }
             ?: sesiones.firstOrNull {
                 it.playbackState?.state == PlaybackState.STATE_PAUSED && !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank()
@@ -144,6 +148,7 @@ class Musica(private val contexto: Context) {
         dormida = false
         titulo = nombre
         artista = datos?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: datos?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: ""
+        disco = datos?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
         val imagen = datos?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: datos?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: datos?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
@@ -194,15 +199,20 @@ class Musica(private val contexto: Context) {
 
     /** Por dónde va el tema y cuánto dura, en milisegundos; null si la app no lo dice. */
     fun progreso(): Pair<Long, Long>? {
-        val c = controlador ?: return null
-        val total = c.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
-        val estado = c.playbackState ?: return null
+        val total = controlador?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         if (total <= 0) return null
+        return (posicion() ?: return null).coerceIn(0, total) to total
+    }
+
+    /** Por dónde va el tema, en milisegundos; null si la app no lo dice. */
+    fun posicion(): Long? {
+        val estado = controlador?.playbackState ?: return null
+        if (estado.position < 0) return null
         var pos = estado.position
         if (estado.state == PlaybackState.STATE_PLAYING && estado.lastPositionUpdateTime > 0) {
             pos += ((SystemClock.elapsedRealtime() - estado.lastPositionUpdateTime) * estado.playbackSpeed).toLong()
         }
-        return pos.coerceIn(0, total) to total
+        return pos
     }
 
     fun anterior() { controlador?.transportControls?.skipToPrevious() ?: tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }

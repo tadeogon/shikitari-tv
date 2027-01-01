@@ -202,7 +202,7 @@ class Centro(casa: MainActivity) : Capa(casa) {
         override fun onDraw(c: Canvas) {
             super.onDraw(c)
             val m = casa.musica
-            contentDescription = "Música: ${m.titulo}, ${m.artista}. OK pausa, izquierda y derecha cambian de tema."
+            contentDescription = "Música: ${m.titulo}, ${m.artista}. OK pausa, izquierda y derecha cambian de tema. Mantené OK para verla en pantalla completa."
             val l = height - dp(20f)
             val marco = RectF(dp(10f), dp(10f), dp(10f) + l, dp(10f) + l)
             val t = m.tapa
@@ -497,6 +497,7 @@ class Centro(casa: MainActivity) : Capa(casa) {
     }
 
     override fun larga(): Boolean {
+        if (!enAvisos && puestos.getOrNull(elegido)?.pieza is Sonando) { casa.abrirMusica(); return true }
         val p = avisos.pieza() as? Aviso
         if (!enAvisos || p == null) return false
         try { MusicaListener.activo?.cancelNotification(p.n.key) } catch (e: Exception) {}

@@ -291,6 +291,8 @@ class Inicio(private val casa: MainActivity) : FrameLayout(casa), Animado {
         elegir(f, renglones[f].masCerca(guia))
     }
 
+    val enLaMusica get() = enIsla
+
     private fun entrarEnIsla() {
         renglones.getOrNull(fila)?.elegir(-1)
         enIsla = true

@@ -84,7 +84,7 @@ class Isla(contexto: Context, private val musica: Musica) : Pieza(contexto) {
         if (nuevo != titulo.toString() || musica.artista != artista.toString()) {
             titulo = nuevo
             artista = musica.artista
-            contentDescription = "Música: $nuevo, ${musica.artista}. OK pausa, izquierda y derecha cambian de tema."
+            contentDescription = "Música: $nuevo, ${musica.artista}. OK pausa, izquierda y derecha cambian de tema. Mantené OK para verla en pantalla completa."
             if (visible) { tema.poner(0f); tema.ir(1f) }
         }
         if (musica.tapa !== tapa) {

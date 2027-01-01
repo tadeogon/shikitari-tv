@@ -43,6 +43,7 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Abiertas.kt` | Apps abiertas |
 | `Ajustes.kt` | Ajustes |
 | `Musica.kt`, `Isla.kt`, `MusicaPantalla.kt` | Qué suena, la isla y la música a pantalla completa |
+| `Karaoke.kt` | La letra de la canción con sus tiempos (LRCLIB) |
 | `Clima.kt`, `Recomendacion.kt`, `Catalogo.kt` | Pronóstico (ipwho.is + Open-Meteo), serie del día (TVmaze) y la lista de donde sale |
 | `Protector.kt`, `Dormir.kt`, `Arranque.kt`, `Despegue.kt` | Protector, temporizador, presentación al prender y salto al abrir una app |
 | `Apps.kt`, `Sistema.kt`, `Guardado.kt` | Lista de apps y su orden, datos de la tele, lo que se guarda |

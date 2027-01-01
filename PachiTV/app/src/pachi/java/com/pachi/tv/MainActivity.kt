@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         // Sin el fondo del sistema (después de poner la vista; antes no hace efecto): [Escena] ya tapa toda la pantalla.
         window.setBackgroundDrawable(null)
         escena.preparar()
-        musica.alCambiar += { inicio.musicaCambio(); esperarQuieto() }
+        musica.alCambiar += { inicio.musicaCambio(); if (!esperando || !musica.sonando) esperarQuieto() }
         registrar()
         presentar()
         if (Apps.lista.isNotEmpty()) arrancar()
@@ -309,7 +309,10 @@ class MainActivity : Activity() {
 
     // ---------- Música en pantalla ----------
 
+    /** Ya está contando los 10 segundos. Hay apps que avisan por dónde va el tema a cada rato: eso no es tocar el control. */
+    private var esperando = false
     private val quieto = Runnable {
+        esperando = false
         if (adelante && enfocada && musica.sonando && capas.isEmpty() && !inicio.moviendo) poner(MusicaPantalla(this))
     }
 
@@ -323,8 +326,12 @@ class MainActivity : Activity() {
     /** Si suena música y no se toca el control por 10 segundos, el tema ocupa la pantalla. */
     private fun esperarQuieto() {
         espera.removeCallbacks(quieto)
-        if (adelante && musica.sonando) espera.postDelayed(quieto, 10_000)
+        esperando = adelante && musica.sonando
+        if (esperando) espera.postDelayed(quieto, 10_000)
     }
+
+    /** La música a pantalla completa, sin esperar. */
+    fun abrirMusica() = poner(MusicaPantalla(this))
 
     // ---------- Capas ----------
 
@@ -370,6 +377,7 @@ class MainActivity : Activity() {
         val nueva = Actualizar.guardada(this)?.let { n -> Opcion("Actualizar Ziota", R.drawable.i_reiniciar) { preguntarVersion(n) } }
         poner(Menu(this, secciones, inicio.seccionElegida(), listOfNotNull(
             nueva,
+            if (musica.hay) Opcion("Música en pantalla", R.drawable.i_musica) { abrirMusica() } else null,
             Opcion("Centro de control", R.drawable.i_control) { abrirCentro() },
             Opcion("Mi casa", R.drawable.i_casa) { MiCasaMenus(this, null).abrir() },
             Opcion("Computadoras", R.drawable.i_pc) { menuPcs(null) },
@@ -406,7 +414,7 @@ class MainActivity : Activity() {
     private val mantenido = Runnable {
         fueLarga = true
         apretar(false)
-        capas.lastOrNull()?.larga() ?: opcionesDeApp()
+        capas.lastOrNull()?.larga() ?: if (inicio.enLaMusica) abrirMusica() else opcionesDeApp()
     }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
@@ -452,7 +460,7 @@ class MainActivity : Activity() {
                 return true
             }
             KeyEvent.KEYCODE_MENU -> {
-                if (baja && e.repeatCount == 0) if (capa != null) capa.otra(e.keyCode) else opcionesDeApp()
+                if (baja && e.repeatCount == 0) if (capa != null) capa.otra(e.keyCode) else if (inicio.enLaMusica) abrirMusica() else opcionesDeApp()
                 return true
             }
         }
