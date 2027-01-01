@@ -428,3 +428,8 @@ PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes
 PRUEBA    Chromecast con Spotify: la música en pantalla aparece sola, los títulos entran (con letra y sin letra) y la letra va a tiempo en los dos temas mirados
 MEDICION  Chromecast con la letra puesta: 556 cuadros en 12 s (26 % tarde; mitad en 23 ms, 90 % en 36 ms) y 68 % de un núcleo de 4
 PENDIENTE probar la música en pantalla en el Fire Stick: no había música sonando
+
+== 2027-01-01, 13:13: Ziota 2.0.18 en el Fire Stick
+INSTALADA com.pachi.tv 2.0.18 (versionCode 75) en Fire Stick, 13:13 -> Success (estaba la 2.0.17). Compilada con -m speed. El Chromecast sigue en la 2.0.17
+PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados. Se abrió «Mi casa» sin accionar ningún aparato
+PENDIENTE medir la pantalla de música de la 2.0.18: no había música sonando en el Fire Stick
