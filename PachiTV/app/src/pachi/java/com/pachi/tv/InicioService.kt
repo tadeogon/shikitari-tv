@@ -41,9 +41,22 @@ class InicioService : AccessibilityService() {
         Voz.conServicio = true
         Voz.arrancar(this)
         // Ziota se acaba de actualizar sola y Android la cerró: se vuelve a mostrar.
-        if (Actualizar.hayQueVolver(this)) salir(comoInicio = true)
+        if (Actualizar.hayQueVolver(this)) volver.run()
         // Solo en Fire TV: ahí los botones de apps no pasan por onKeyEvent (ver Botones.destinoFire).
         if (Build.MANUFACTURER.equals("Amazon", ignoreCase = true)) Thread({ vigilarFire() }, "botones-fire").start()
+    }
+
+    /**
+     * Recién conectado, el sistema puede no haber habilitado todavía al servicio y frenar la apertura sin avisar: se
+     * insiste unas pocas veces, hasta que Ziota se vea o la persona toque un botón.
+     */
+    private var intentosVolver = 5
+    private val volver = object : Runnable {
+        override fun run() {
+            if (MainActivity.alInicio != null || intentosVolver-- <= 0) return
+            salir(comoInicio = true)
+            principal.postDelayed(this, 2000)
+        }
     }
 
     /** Lo apagaron a propósito (una actualización corta el proceso y no pasa por acá): no se vuelve a prender solo. */
@@ -181,6 +194,7 @@ class InicioService : AccessibilityService() {
     // ---------- Botones remapeados ----------
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        principal.removeCallbacks(volver)
         if (event.keyCode == KeyEvent.KEYCODE_HOME) return botonInicio(event)
         val destino = Botones.destino(this, event.keyCode) ?: return false
         // Se atrapan el "apretar" y el "soltar"; la app se abre al soltar, una sola vez.
