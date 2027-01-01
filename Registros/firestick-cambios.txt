@@ -438,3 +438,10 @@ PENDIENTE medir la pantalla de música de la 2.0.18: no había música sonando e
 INSTALADA com.pachi.tv 2.0.19 (versionCode 76) en Fire Stick -> Success (estaba la 2.0.18). Compilada con -m speed. El Chromecast sigue en la 2.0.17
 PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados
 PENDIENTE probar la letra y «Ajustar la letra»: no había música sonando en el Fire Stick
+
+== 2027-01-01, 13:25: Ziota 2.0.19 en el Chromecast
+INSTALADA com.pachi.tv 2.0.19 (versionCode 76) en Chromecast, 13:25 -> Success (estaba la 2.0.17). Compilada con -m speed
+PRUEBA    Chromecast: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados. La música quedó en pausa al instalar y después siguió
+MEDICION  Chromecast con la pantalla de música, tres tramos de 12 s del mismo tema: 30 a 40 % de un núcleo (68 % con la 2.0.17) y 27 a 39 cuadros por segundo
+PRUEBA    Fire Stick: Tade confirma que la pantalla de música ahora aparece
+FALLA     la hora de la pantalla de música sigue un poco recortada arriba, en las dos teles
