@@ -50,6 +50,7 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Apps.kt`, `Sistema.kt`, `Guardado.kt` | Lista de apps y su orden, datos de la tele, lo que se guarda |
 | `InicioService.kt` | Botón Inicio del control: trae a Ziota antes de que se vea la pantalla de Google o Amazon. También los botones remapeados |
 | `Actualizar.kt` | Ziota se actualiza desde GitHub: mira si hay versión nueva, la baja y la instala. **Está igual en el instalador del celular: si se toca uno, tocar el otro** |
+| `Alunara.kt` | Complemento de YouTube Music: baja Alunara de la página de su autor, comprueba su firma y la instala. Va como app aparte (motivo, en el archivo) |
 | `Apagar.kt` | Apagar una PC: le manda la orden por ntfy.sh al programita de WoL Puente (código de apagado) |
 | `Voz.kt` | «Ok Google, prendé la computadora»: escucha a Sinric Pro y llama a `Pcs.kt` |
 | `Puente.kt`, `Mando.kt` | Para el celular: nombres y dibujos de las apps, las teclas por el camino rápido, y destrabar el enlace directo de Wi-Fi con el celular |

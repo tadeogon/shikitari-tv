@@ -294,7 +294,7 @@ class Musica(private val contexto: Context) {
         /** Solo estas se recuerdan al soltar la sesión: un video o una peli no tiene que quedar en la isla. */
         val DE_MUSICA = setOf(
             "com.spotify.tv.android", "com.spotify.music", "com.google.android.youtube.tvmusic", "com.amazon.mp3",
-            "deezer.android.tv", "deezer.android.app", "com.aspiro.tidal", "com.apple.android.music", "com.soundcloud.android",
+            "deezer.android.tv", "deezer.android.app", "com.aspiro.tidal", "com.apple.android.music", "com.soundcloud.android", Alunara.PAQUETE,
         )
         val DE_PASO = setOf(
             PlaybackState.STATE_PAUSED, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING,

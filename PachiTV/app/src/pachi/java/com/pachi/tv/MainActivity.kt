@@ -210,6 +210,7 @@ class MainActivity : Activity() {
     private fun ofrecerVersion() {
         if (!adelante || !arrancado || presentacion != null || capas.isNotEmpty() || inicio.moviendo) return
         if (SystemClock.uptimeMillis() - ultimaTecla < 4000) return
+        if (Alunara.quedoCortada(this)) return menuAlunara()
         val n = Actualizar.guardada(this) ?: return
         if (Actualizar.ofrecer(this, n)) preguntarVersion(n)
     }
@@ -242,6 +243,28 @@ class MainActivity : Activity() {
                 else -> "Ya tenés la última versión"
             }, if (estado == Actualizar.Estado.SIN_INTERNET) R.drawable.i_aviso else R.drawable.i_check)
         }
+    }
+
+    // ---------- YouTube Music ----------
+
+    /** Instalar Alunara o, si ya está, abrirla o ponerla al día. */
+    fun menuAlunara() {
+        val puesta = Apps.buscar(Alunara.PAQUETE).takeIf { Alunara.version(this) != null }
+        if (puesta == null) return poner(Opciones(this, null, "YouTube Music con Alunara", listOf(
+            Opcion("Instalar", R.drawable.i_musica) { instalarAlunara() },
+            Opcion("Ahora no", R.drawable.i_cerrar) {},
+        ), "Son unos 22 MB, de la página de su autor. La tele te va a pedir permiso para instalarla."))
+        poner(Opciones(this, null, "YouTube Music con Alunara", listOf(
+            Opcion("Abrir", R.drawable.i_musica) { abrirApp(puesta, RectF(), null, 0f) },
+            Opcion("Buscar una versión nueva", R.drawable.i_reiniciar) { instalarAlunara() },
+        )))
+    }
+
+    private fun instalarAlunara() = Alunara.instalar(this, cuenta = { if (!isDestroyed) avisos.fijar(it, R.drawable.i_musica) }) { problema ->
+        if (isDestroyed) return@instalar
+        avisos.soltar()
+        (capas.lastOrNull() as? Ajustes)?.refrescar()
+        avisos.decir(problema ?: "Listo, Alunara está en Música", if (problema == null) R.drawable.i_check else R.drawable.i_info)
     }
 
     private val appsCambiaron = object : BroadcastReceiver() {

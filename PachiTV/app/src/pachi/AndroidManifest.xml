@@ -15,6 +15,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application>
         <receiver android:name=".ReceptorInstalacion" android:exported="false" />
+        <receiver android:name=".ReceptorAlunara" android:exported="false" />
         <!-- Le pasa a la app del celular los nombres y dibujos de las apps. Solo contesta a la consola de adb. -->
         <provider
             android:name=".Puente"

@@ -38,6 +38,7 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
         Seccion("Fondo", R.drawable.i_fondo, ::fondo),
         Seccion("Inicio", R.drawable.i_inicio, ::inicio),
         Seccion("Recomendación", R.drawable.i_recomendar, ::recomendacion),
+        Seccion("Complementos", R.drawable.i_musica, ::complementos),
         Seccion("Esta tele", R.drawable.i_tele, ::tele),
         Seccion("Sobre Ziota", R.drawable.i_info, ::sobre),
     )
@@ -127,6 +128,12 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
     }
 
     private fun nota(n: Double) = if (n % 1.0 == 0.0) "${n.toInt()}" else "$n".replace('.', ',')
+
+    private fun complementos(c: Columna) {
+        fila(c, Fila("YouTube Music", "Con Alunara, una app libre y gratis de Kh1zZ. Se usa sin cuenta, sigue sonando al salir y la letra se ve en la pantalla de música de Ziota.", {
+            if (!Alunara.sirveAca) "No anda en esta tele" else Alunara.version(casa)?.let { "Versión $it" } ?: "Instalar"
+        }) { if (Alunara.sirveAca) casa.menuAlunara() })
+    }
 
     private fun tele(c: Columna) {
         fila(c, Fila("Ajustes de la tele", "Red, pantalla, sonido y cuentas del Fire Stick o del Google TV.", sigue = true) { casa.sistema.ajustes() })

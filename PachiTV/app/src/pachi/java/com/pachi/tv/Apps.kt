@@ -72,6 +72,7 @@ object Apps {
         "com.stremio.one" to Categoria.PELIS, "org.xbmc.kodi" to Categoria.PELIS, "com.plexapp.android" to Categoria.PELIS,
         "org.videolan.vlc" to Categoria.PELIS, "org.clipbox.player" to Categoria.PELIS,
         "com.google.android.youtube.tvmusic" to Categoria.MUSICA, "com.spotify.tv.android" to Categoria.MUSICA,
+        Alunara.PAQUETE to Categoria.MUSICA,
         "com.limelight" to Categoria.JUEGOS, "com.valvesoftware.steamlink" to Categoria.JUEGOS, "com.nvidia.geforcenow" to Categoria.JUEGOS,
     )
 
