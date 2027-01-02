@@ -173,6 +173,16 @@ object MiCasa {
         }
     }
 
+    // ---------- El orden en la pantalla ----------
+
+    /** Ordena como los dejó la persona; los nuevos, al final. Cada tele tiene el suyo. */
+    fun <T> enOrden(c: Context, l: List<T>, clave: (T) -> String): List<T> {
+        val orden = try { JSONArray(datos(c).getString("orden", "[]")).let { j -> (0 until j.length()).map(j::getString) } } catch (e: JSONException) { emptyList() }
+        return l.sortedBy { x -> orden.indexOf(clave(x)).let { if (it < 0) Int.MAX_VALUE else it } }
+    }
+
+    fun guardarOrden(c: Context, claves: List<String>) = datos(c).edit().putString("orden", JSONArray(claves).toString()).apply()
+
     // ---------- El control infrarrojo ----------
 
     // De cada uno se guarda cuándo se agregó o se borró: entre dos teles vale lo último que se hizo ([Compartir]).
@@ -184,7 +194,13 @@ object MiCasa {
         emptyList()
     }
 
-    fun botones(c: Context): List<BotonIr> = todosLosBotones(c).filter { !it.optBoolean("borrado") }.map { BotonIr(it.getString("nombre"), Base64.decode(it.getString("datos"), Base64.DEFAULT)) }
+    /** Los que aprendió la persona; los del aire van aparte ([Aire]). */
+    fun botones(c: Context): List<BotonIr> = vivos(c).filter { !it.nombre.startsWith(Aire.MARCA) }
+
+    /** Los que guarda Ziota con un nombre que empieza con [marca], sin ella. */
+    fun reservados(c: Context, marca: String): Map<String, ByteArray> = vivos(c).filter { it.nombre.startsWith(marca) }.associate { it.nombre.removePrefix(marca) to it.datos }
+
+    private fun vivos(c: Context) = todosLosBotones(c).filter { !it.optBoolean("borrado") }.map { BotonIr(it.getString("nombre"), Base64.decode(it.getString("datos"), Base64.DEFAULT)) }
 
     fun agregarBoton(c: Context, nombre: String, b: ByteArray) = recibirBoton(c, JSONObject().put("nombre", nombre).put("datos", Base64.encodeToString(b, Base64.NO_WRAP)).put("cuando", ahora(c, nombre)))
     fun borrarBoton(c: Context, nombre: String) = recibirBoton(c, JSONObject().put("nombre", nombre).put("datos", "").put("borrado", true).put("cuando", ahora(c, nombre)))
