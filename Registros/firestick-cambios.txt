@@ -483,3 +483,11 @@ MEDICION  música en pantalla con Alunara: 1632 cuadros en 80 s, 1 tarde. Ziota 
 PRUEBA    la música en pantalla aparece sola a los 10 u 11 segundos, 2 de 2. Con Spotify no se probó
 MEDICION  memoria: 404 a 430 MB disponibles de 1670, intercambio 84 a 91 % usado. Ziota 34 a 51 MB
 NOTA      el servicio de audio de Fire OS gasta 12 a 13 % de un núcleo sin nada sonando. Causa desconocida
+
+== 2027-01-02, 14:43: Ziota 2.0.23 en el Chromecast
+INSTALADA com.pachi.tv 2.0.23 (versionCode 80) en Chromecast, 14:43 -> Success (estaba la 2.0.21). Compilada con -m speed
+PRUEBA    abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, servicio de accesibilidad activado y sin cierres inesperados. Complementos dice «Versión 0.2.5»
+FALLA     «Buscar una versión nueva» -> «No se pudo bajar Alunara. Revisá internet y probá de nuevo.» La red andaba: GitHub permite 60 consultas por hora por conexión sin cuenta y estaban gastadas (desde la PC, 403). Se renovaban a las 15:03
+PRUEBA    Alunara 0.2.5: al apretar Inicio sigue sonando y la pantalla de música sale sola, con tapa y letra. Alunara ofrece la 0.2.6 por su cuenta; se eligió «Later»
+NOTA      «Moverse al ritmo» está prendido pero dice «No llega sonido». El volumen HDMI estaba en 0 de 25; se probó subirlo a 4 por ADB y siguió en 0
+PENDIENTE repetir «Buscar una versión nueva» y pasar Alunara a la 0.2.6
