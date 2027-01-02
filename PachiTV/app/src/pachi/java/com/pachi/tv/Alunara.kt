@@ -10,8 +10,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -28,8 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 object Alunara {
     const val PAQUETE = "com.alunara.app"
     private const val LUGAR = "Kh1zZ/Alunara"
-    var servidor = "https://api.github.com"
-    var descargas = "https://github.com"
+    var servidor = "https://github.com"
 
     /** Con qué firma su autor (SHA-256 del certificado). Si un día llega algo firmado por otro, no se instala. */
     var firma = "2587f9064fd274e18708664a26f698bb024d8b9f51b5af0989fc769d34af2b02"
@@ -55,33 +54,63 @@ object Alunara {
 
     // ---------- Qué hay para bajar ----------
 
-    /** Lo que cuenta GitHub de la última publicación; null si no es más nueva que [instalada]. */
-    fun leer(texto: String, procesador: String, instalada: Long): Actualizar.Nueva? {
-        val j = JSONObject(texto)
-        val etiqueta = j.getString("tag_name")
+    class Nueva(val codigo: Long, val version: String, val url: String)
+
+    /** Con el nombre de la última publicación (v0.2.6), qué hay que bajar; null si no es más nueva que [instalada]. */
+    fun leer(etiqueta: String, procesador: String, instalada: Long): Nueva? {
         val n = Regex("v?(\\d{1,4})\\.(\\d{1,2})\\.(\\d{1,2})").matchEntire(etiqueta)?.groupValues ?: throw IOException("etiqueta rara")
         // Así arma su autor el número de versión: 0.2.6 es 206.
         val codigo = n[1].toLong() * 10_000 + n[2].toLong() * 100 + n[3].toLong()
         if (codigo <= instalada) return null
-        val archivos = j.getJSONArray("assets")
-        val a = (0 until archivos.length()).map { archivos.getJSONObject(it) }.firstOrNull { it.getString("name").endsWith(".$procesador.apk") }
-            ?: throw IOException("sin archivo para esta tele")
-        val nombre = a.getString("name")
-        val suma = a.optString("digest").removePrefix("sha256:").lowercase()
-        val bytes = a.getLong("size")
-        if (!Regex("[A-Za-z0-9._-]+").matches(nombre) || suma.length != 64 || bytes !in 1..TOPE) throw IOException("publicación rara")
-        return Actualizar.Nueva(codigo, etiqueta.removePrefix("v"), "", "$descargas/$LUGAR/releases/download/$etiqueta/$nombre", suma, bytes)
+        val version = etiqueta.removePrefix("v")
+        return Nueva(codigo, version, "$servidor/$LUGAR/releases/download/$etiqueta/alunara-$version.$procesador.apk")
     }
 
-    private fun mirar(c: Context): Actualizar.Nueva? {
-        val x = (URL("$servidor/repos/$LUGAR/releases/latest").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            useCaches = false
-            setRequestProperty("Accept", "application/vnd.github+json")
+    /**
+     * La página de «la última versión» manda a la de esa versión: con esa dirección alcanza. No se usa la API de GitHub
+     * porque sin cuenta contesta 60 veces por hora para toda la casa, y cuando se acaban falla.
+     */
+    private fun mirar(c: Context): Nueva? {
+        val x = abrir("$servidor/$LUGAR/releases/latest").apply { instanceFollowRedirects = false }
+        val lugar = try {
+            if (x.responseCode !in 300..399) throw IOException("GitHub contestó ${x.responseCode}")
+            x.getHeaderField("Location") ?: throw IOException("sin dirección")
+        } finally { x.disconnect() }
+        return leer(lugar.substringAfter("/releases/tag/", ""), procesador() ?: throw IOException("procesador"), codigo(c))
+    }
+
+    private fun abrir(direccion: String) = (URL(direccion).openConnection() as HttpURLConnection).apply {
+        connectTimeout = 15_000
+        readTimeout = 30_000
+        useCaches = false
+    }
+
+    /** Lo baja entero. Que sea el verdadero lo dice la firma, que cubre todo el archivo: se mira después, en [esDelAutor]. */
+    private fun bajar(n: Nueva, destino: File, avance: (Int) -> Unit) {
+        val x = abrir(n.url)
+        try {
+            val total = x.contentLengthLong
+            if (x.responseCode == 200 && total !in 1..TOPE) throw Actualizar.Rota()
+            var van = 0L
+            var dicho = -1
+            x.inputStream.use { entra ->
+                destino.outputStream().use { sale ->
+                    val pedazo = ByteArray(64 * 1024)
+                    while (true) {
+                        val k = entra.read(pedazo)
+                        if (k < 0) break
+                        van += k
+                        if (van > total) throw Actualizar.Rota()
+                        sale.write(pedazo, 0, k)
+                        val p = (van * 100 / total).toInt()
+                        if (p / 10 != dicho) { dicho = p / 10; avance(p) }
+                    }
+                }
+            }
+            if (van != total) throw Actualizar.Rota()
+        } finally {
+            x.disconnect()
         }
-        val texto = try { x.inputStream.bufferedReader().use { it.readText() } } finally { x.disconnect() }
-        return leer(texto, procesador() ?: throw IOException("procesador"), codigo(c))
     }
 
     // ---------- Bajar e instalar ----------
@@ -101,19 +130,19 @@ object Alunara {
         cuenta("Buscando Alunara…")
         Thread({
             val copia = File(c.cacheDir, "alunara.apk")
-            var bytes = 0L
             val problema = try {
                 val n = mirar(c)
                 if (n == null) "Ya tenés la última versión de Alunara" else {
-                    bytes = n.bytes
-                    Actualizar.bajar(n, copia) { p -> principal.post { cuenta(if (p < 100) "Bajando Alunara ${n.version}… $p %" else "Instalando Alunara…") } }
+                    bajar(n, copia) { p -> principal.post { cuenta(if (p < 100) "Bajando Alunara ${n.version}… $p %" else "Instalando Alunara…") } }
                     if (!esDelAutor(c, copia)) "Lo que llegó no está firmado por el autor de Alunara. No se instaló."
                     else { entregar(c, copia); null }
                 }
             } catch (e: Throwable) {
                 when {
+                    // La versión ya figura pero su autor todavía no subió el archivo.
+                    e is FileNotFoundException -> "La versión nueva de Alunara todavía no se puede bajar. Probá más tarde."
                     e is Actualizar.Rota -> "La descarga llegó mal. Probá de nuevo."
-                    e is IOException && c.cacheDir.usableSpace < bytes * 2 -> "No hay lugar para bajar Alunara."
+                    e is IOException && c.cacheDir.usableSpace < LUGAR_LIBRE -> "No hay lugar para bajar Alunara."
                     e is IOException -> "No se pudo bajar Alunara. Revisá internet y probá de nuevo."
                     else -> "No se pudo instalar Alunara (${e.message ?: e.javaClass.simpleName})."
                 }
@@ -197,6 +226,7 @@ object Alunara {
     }
 
     private const val TOPE = 150L * 1024 * 1024
+    private const val LUGAR_LIBRE = 50L * 1024 * 1024
 }
 
 class ReceptorAlunara : BroadcastReceiver() {
