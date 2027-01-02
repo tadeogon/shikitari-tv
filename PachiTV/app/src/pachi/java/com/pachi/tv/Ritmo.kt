@@ -104,6 +104,10 @@ class Ritmo(private val c: Context) {
         const val CUANTAS = 32
         private const val GRAVE = 50f
         private const val AGUDO = 11_000f
+        private const val CLAVE = "musica_ritmo"
+        /** La persona lo prendió y la tele lo deja. */
+        fun prendido(c: Context) = Apps.prefs(c).getBoolean(CLAVE, false) && permitido(c)
+        fun prender(c: Context, si: Boolean) = Apps.prefs(c).edit().putBoolean(CLAVE, si).apply()
         fun permitido(c: Context) = c.checkCallingOrSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     }
 }

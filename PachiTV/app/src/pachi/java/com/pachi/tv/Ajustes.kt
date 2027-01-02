@@ -133,6 +133,11 @@ class Ajustes(casa: MainActivity, inicial: String? = null) : Capa(casa) {
         fila(c, Fila("YouTube Music", "Con Alunara, una app libre y gratis de Kh1zZ. Se usa sin cuenta, sigue sonando al salir y la letra se ve en la pantalla de música de Ziota.", {
             if (!Alunara.sirveAca) "No anda en esta tele" else Alunara.version(casa)?.let { "Versión $it" } ?: "Instalar"
         }) { if (Alunara.sirveAca) casa.menuAlunara() })
+        fila(c, Fila("Moverse al ritmo", "La pantalla de música late y baila con lo que suena. Pide permiso de audio para escuchar la tele: no graba nada.", llave = { Ritmo.prendido(casa) }) {
+            val si = !Ritmo.prendido(casa)
+            Ritmo.prender(casa, si)
+            if (si && !Ritmo.permitido(casa)) casa.pedirRitmo()
+        })
     }
 
     private fun tele(c: Columna) {
