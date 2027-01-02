@@ -44,7 +44,7 @@ class Escena(contexto: Context) : View(contexto) {
 
     /** 0 = el fondo a la vista; 1 = borroso y oscuro. */
     private val velo = Vaiven(0f, 0.45f, 1f) { invalidate() }
-    /** 0 = normal; 1 = casi negro (música). */
+    /** 0 = normal; 1 = negro del todo, y ahí la imagen ni se pinta (música con tapa, que trae su propio fondo). */
     private val noche = Vaiven(0f, 0.45f, 1f) { invalidate() }
 
     fun velar(v: Float, yaMismo: Boolean = false) = if (yaMismo) velo.poner(v) else velo.ir(v)
@@ -89,6 +89,7 @@ class Escena(contexto: Context) : View(contexto) {
      * pantalla entera que se pinta abajo de otra le cuesta a la tele lo mismo que una que se ve.
      */
     override fun onDraw(c: Canvas) {
+        if (noche.valor > 0.99f) return c.drawColor(Color.BLACK)
         destino.set(0, 0, width, height)
         val a = aparece.valor.coerceIn(0f, 1f)
         val anterior = vieja

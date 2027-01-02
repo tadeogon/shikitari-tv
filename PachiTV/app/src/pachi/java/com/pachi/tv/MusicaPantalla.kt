@@ -13,6 +13,7 @@ import android.os.SystemClock
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.View
 import kotlin.math.PI
@@ -62,17 +63,22 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         }
     }
 
-    /** Un solo reloj para lo que se mueve: 25 veces por segundo el ritmo, 20 la letra, 10 los colores. Quieto o atrás de otra app, casi nada. */
-    private val mover = object : Runnable {
-        override fun run() {
+    /**
+     * Un solo reloj para lo que se mueve: 30 veces por segundo el ritmo, 20 la letra, 10 los colores. Quieto o atrás de otra app, casi nada.
+     * Va con los cuadros de la tele (uno de cada dos, de cada tres…): con un reloj suelto, unos duraban más que otros.
+     */
+    private val mover = object : Choreographer.FrameCallback {
+        override fun doFrame(ahora: Long) {
             val vivo = MainActivity.adelante && musica.sonando && !Motor.quieto
             val conRitmo = conBarras
             if (vivo) { colores.mover(); if (dibujo.hayLetra) letra.invalidate() }
             if (conRitmo) bailar()
-            postDelayed(this, if (!vivo) 500L else if (conRitmo) 40L else if (dibujo.hayLetra) 50L else 100L)
+            // Medio cuadro menos, para caer siempre en el mismo.
+            reloj.postFrameCallbackDelayed(this, (if (!vivo) 500L else if (conRitmo) 33L else if (dibujo.hayLetra) 50L else 100L) - 8)
         }
     }
 
+    private val reloj = Choreographer.getInstance()
     private var ultimoPaso = 0L
 
     /** Un paso al ritmo. La tapa, el halo y los colores solo se agrandan o se aclaran; lo único que se dibuja son las barras. */
@@ -147,21 +153,27 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
     override fun mover(p: Float) {
         alpha = p.coerceIn(0f, 1f)
         casa.inicio.alejar(p)
-        casa.escena.anochecer(p * 0.4f)
+        abierta = p
+        oscurecer()
     }
+
+    private var abierta = 0f
+
+    /** Con los colores de la tapa, el fondo de Ziota queda tapado: se apaga del todo y la tele pinta una pantalla entera menos. */
+    private fun oscurecer() = casa.escena.anochecer(abierta * if (colores.imagen != null) 1f else 0.4f)
 
     override fun alAbrir() {
         dibujo.avisar()
         musica.alCambiar += alCambiar
         if (conRitmo) ritmo.arrancar()
         post(tic)
-        post(mover)
+        reloj.postFrameCallback(mover)
     }
 
     override fun alCerrar() {
         musica.alCambiar -= alCambiar
         removeCallbacks(tic)
-        removeCallbacks(mover)
+        reloj.removeFrameCallback(mover)
         quieta()
     }
 
@@ -241,7 +253,17 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
 
     /** La luz que sale de atrás de la tapa con cada golpe. */
     private inner class Halo(c: Context) : Movil(c) {
-        private val pintura = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val pintura = Paint(Paint.FILTER_BITMAP_FLAG)
+        /** Dibujada una sola vez, chiquita: estirada se ve igual y no hay que calcular la luz en cada cuadro. */
+        private val dibujo by lazy {
+            val r = 96f
+            val luz = Fondo.actual.luz
+            Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also {
+                val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                p.shader = android.graphics.RadialGradient(r, r, r, intArrayOf(conAlfa(luz[1], 0.9f), conAlfa(luz[1], 0.55f), 0), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+                Canvas(it).drawCircle(r, r, r, p)
+            }
+        }
         private var tamano = 1f
         private var hay = false
         init { alpha = 0f }
@@ -252,15 +274,13 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             translationY = cy - dp(LADO)
         }
         fun latir(g: Float) {
-            alpha = if (hay) 0.6f * g else 0f
+            // Casi apagada no se ve, pero la tele igual la pintaría.
+            alpha = if (hay && g > 0.03f) 0.6f * g else 0f
             scaleX = tamano * (0.9f + 0.1f * g)
             scaleY = scaleX
         }
         override fun onDraw(c: Canvas) {
-            val r = width / 2f
-            val luz = Fondo.actual.luz
-            pintura.shader = android.graphics.RadialGradient(r, r, r, intArrayOf(conAlfa(luz[1], 0.9f), conAlfa(luz[1], 0.55f), 0), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-            c.drawCircle(r, r, r, pintura)
+            c.drawBitmap(dibujo, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), pintura)
         }
     }
 
@@ -422,6 +442,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
             if (musica.tapa !== tapa) {
                 tapa = musica.tapa
                 colores.imagen = tapa?.let { ambientar(it) }
+                oscurecer()
             }
             if (otro) {
                 pedida = null

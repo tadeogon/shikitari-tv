@@ -506,3 +506,12 @@ PRUEBA    con Ziota adelante, tres cambios con «siguiente» (14:56:41, 14:58:13
 PRUEBA    «Moverse al ritmo» recibe sonido con el volumen en 3 y las barras se mueven
 NOTA      la música quedó en pausa y la tele en reposo, 15:03
 PENDIENTE Fire Stick: sigue en Ziota 2.0.23; va directo a la 2.0.25
+
+== 2027-01-02, 15:05 a 15:20: mediciones del Chromecast (Ziota 2.0.24) y Ziota 2.0.25 en el Fire Stick
+MEDICION  Chromecast, menú: 608 cuadros, 2 tarde. Botón Inicio: 55 a 65 ms. Quieto: 0 cuadros
+MEDICION  Chromecast, música en pantalla con el ritmo prendido, 4 pasadas de 20 s: 18, 41, 46 y 82 % de cuadros tarde, casi todos por pocos milisegundos. Ziota usa 31 a 50 % de un núcleo
+PRUEBA    Chromecast: el ritmo recibe sonido con el volumen en 3; con el volumen en 0 dice «No llega sonido»
+FALLA     Alunara 0.2.6 en el Chromecast: al cambiar de tema Android no la deja seguir en primer plano y al minuto pierde la sesión. Se cerró con force-stop
+INSTALADA com.pachi.tv 2.0.25 (versionCode 82) en Fire Stick, 15:18 aprox. -> Success (estaba la 2.0.23). Compilada con -m speed
+PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota 3 de 3, servicio de accesibilidad activo, sin cierres. «Buscar una versión nueva» de Alunara dice que está la última
+FALLA     Fire Stick, «Moverse al ritmo»: Fire OS niega solo el permiso de audio, en 0,1 s y sin mostrar el cartel
