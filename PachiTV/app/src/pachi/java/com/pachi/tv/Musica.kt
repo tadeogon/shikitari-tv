@@ -129,6 +129,7 @@ class Musica(private val contexto: Context) {
         // De las demás en pausa, solo las que dicen qué tema tienen: algunas apps dejan sesiones viejas vacías.
         // Si dos dicen que suenan, la que tiene nombre: la de YouTube del Fire Stick a veces queda colgada, sin nada.
         val suenan = sesiones.filter { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+        suenan.firstOrNull { it.packageName == Alunara.PAQUETE }?.let { Alunara.sostener(contexto, it) }
         val elegido = suenan.firstOrNull { !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() } ?: suenan.firstOrNull()
             ?: sesiones.firstOrNull { it.sessionToken == controlador?.sessionToken && it.playbackState?.state in DE_PASO }
             ?: sesiones.firstOrNull {
@@ -215,12 +216,15 @@ class Musica(private val contexto: Context) {
         return pos
     }
 
-    fun anterior() { controlador?.transportControls?.skipToPrevious() ?: tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
-    fun siguiente() { controlador?.transportControls?.skipToNext() ?: tecla(KeyEvent.KEYCODE_MEDIA_NEXT) }
+    /** Antes de darle una orden a Alunara: que arranque ya conectada. */
+    private fun sostener() { controlador?.let { if (it.packageName == Alunara.PAQUETE) Alunara.sostener(contexto, it) } }
+
+    fun anterior() { sostener(); controlador?.transportControls?.skipToPrevious() ?: tecla(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
+    fun siguiente() { sostener(); controlador?.transportControls?.skipToNext() ?: tecla(KeyEvent.KEYCODE_MEDIA_NEXT) }
 
     fun alternar() {
         val c = controlador ?: return retomar()
-        if (sonando) c.transportControls.pause() else c.transportControls.play()
+        if (sonando) c.transportControls.pause() else { sostener(); c.transportControls.play() }
     }
 
     /**

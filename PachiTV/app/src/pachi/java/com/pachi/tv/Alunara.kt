@@ -2,13 +2,18 @@ package com.pachi.tv
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.media.session.MediaController
+import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
 import java.io.File
 import java.io.FileNotFoundException
@@ -51,6 +56,61 @@ object Alunara {
 
     @Suppress("DEPRECATION")
     private fun codigo(c: Context): Long = puesta(c)?.let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong() } ?: 0L
+
+    // ---------- Que no se corte ----------
+
+    private var sosten: Sosten? = null
+
+    /**
+     * Mientras suena Alunara, Ziota queda conectada a su servicio de música.
+     *
+     * Entre un tema y otro Alunara frena del todo, y desde Android 12 el sistema no la deja volver a primer plano si no
+     * está en pantalla: al minuto le cortaba el servicio, y la música seguía sin que Ziota la viera ni la pudiera pausar.
+     * Con alguien conectado, el sistema no le corta el servicio. En las teles anteriores no pasa, y no hace falta.
+     */
+    fun sostener(contexto: Context, c: MediaController) {
+        if (Build.VERSION.SDK_INT < 31 || sosten?.de(c) == true) return
+        sosten?.soltar()
+        sosten = Sosten(contexto.applicationContext, c).takeIf { it.conectar() }
+    }
+
+    private class Sosten(private val app: Context, private val c: MediaController) : MediaController.Callback(), ServiceConnection {
+        private val irse = Runnable { soltar() }
+        private var suelta = false
+
+        fun de(otro: MediaController) = c.sessionToken == otro.sessionToken
+
+        fun conectar(): Boolean {
+            val servicio = Intent("androidx.media3.session.MediaSessionService").setClassName(PAQUETE, "$PAQUETE.playback.AlunaraPlaybackService")
+            val anda = try { app.bindService(servicio, this, Context.BIND_AUTO_CREATE) } catch (e: Exception) { false }
+            // Aunque conteste que no, Android pide desconectarse.
+            if (!anda) { try { app.unbindService(this) } catch (e: Exception) {}; return false }
+            c.registerCallback(this, principal)
+            onPlaybackStateChanged(c.playbackState)
+            return true
+        }
+
+        /** En pausa por un minuto ya no hace falta: si se sigue conectado, la tele no puede recuperar esa memoria. */
+        override fun onPlaybackStateChanged(estado: PlaybackState?) {
+            principal.removeCallbacks(irse)
+            if (estado?.state != PlaybackState.STATE_PLAYING) principal.postDelayed(irse, 60_000)
+        }
+
+        override fun onSessionDestroyed() = soltar()
+        override fun onServiceConnected(nombre: ComponentName?, s: IBinder?) {}
+        override fun onNullBinding(nombre: ComponentName?) = soltar()
+        // Alunara se cerró: sin soltarla, Android la volvería a abrir sola.
+        override fun onServiceDisconnected(nombre: ComponentName?) = soltar()
+
+        fun soltar() {
+            if (suelta) return
+            suelta = true
+            principal.removeCallbacks(irse)
+            c.unregisterCallback(this)
+            try { app.unbindService(this) } catch (e: Exception) {}
+            if (sosten === this) sosten = null
+        }
+    }
 
     // ---------- Qué hay para bajar ----------
 
