@@ -511,3 +511,11 @@ PENDIENTE Fire Stick: sigue en Ziota 2.0.23; va directo a la 2.0.25
 INSTALADA com.pachi.tv 2.0.26 (versionCode 83) en Chromecast, 15:25 -> Success (estaba la 2.0.24). Compilada con -m speed. Con la tele en reposo: no se prendió, sin teclas y sin tocar el volumen (3 de 25)
 PRUEBA    servicio de accesibilidad activado y vinculado, sin cierres de Ziota en el registro
 PENDIENTE probarla con la pantalla prendida; Ziota 2.0.26 en el Fire Stick (sigue en la 2.0.25, estaba en uso)
+
+== 2027-01-02, 15:28: Ziota 2.0.26 en el Fire Stick
+INSTALADA com.pachi.tv 2.0.26 (versionCode 83) en Fire Stick, 15:28 -> Success (estaba la 2.0.25). Compilada con -m speed. Con la tele en reposo: no se prendió y no se mandaron teclas
+PRUEBA    servicio de accesibilidad activado y vinculado, permiso de audio conservado, sin cierres de Ziota en el registro
+PRUEBA    reconocer el aire por ADB: «Aire: Kaysun», grados 17 a 30 y apagado. Los códigos quedaron guardados en Ziota (se borran con «Olvidar este aire»). No se mandó nada al aire
+FALLA     Alunara se cerró a las 15:27:14, antes de instalar: «packageName should be nonempty», al recibir un botón multimedia (onMediaButtonEvent)
+NOTA      después de instalar, la pantalla que quedó abierta con la tele en reposo es el inicio de Amazon; no se probó qué aparece al prenderla
+PENDIENTE probar la 2.0.26 con la pantalla prendida en las dos teles: temperatura del aire, volumen de la Samsung y «Mi casa»
