@@ -491,3 +491,10 @@ FALLA     «Buscar una versión nueva» -> «No se pudo bajar Alunara. Revisá i
 PRUEBA    Alunara 0.2.5: al apretar Inicio sigue sonando y la pantalla de música sale sola, con tapa y letra. Alunara ofrece la 0.2.6 por su cuenta; se eligió «Later»
 NOTA      «Moverse al ritmo» está prendido pero dice «No llega sonido». El volumen HDMI estaba en 0 de 25; se probó subirlo a 4 por ADB y siguió en 0
 PENDIENTE repetir «Buscar una versión nueva» y pasar Alunara a la 0.2.6
+
+== 2027-01-02, 14:51: Ziota 2.0.24 en el Chromecast
+INSTALADA com.pachi.tv 2.0.24 (versionCode 81) en Chromecast, 14:51 -> Success (estaba la 2.0.23). Compilada con -m speed. El Fire Stick sigue en la 2.0.23
+PRUEBA    abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, servicio de accesibilidad activado y sin cierres inesperados
+FALLA     Alunara 0.2.5: cambió el tema con Ziota adelante y Android no la dejó seguir en primer plano (14:48:11, ForegroundServiceStartNotAllowedException); a las 14:49:10 «Stopping service due to app idle». Siguió sonando sin sesión y Ziota mostró el Spotify pausado
+NOTA      la prueba se cortó a las 14:52: alguien estaba usando el control y las teclas se mezclaron. Se abrieron la tienda y Spotify; no se instaló nada
+PENDIENTE «Buscar una versión nueva» con la 2.0.24, Alunara 0.2.6 en el Chromecast y repetir los cambios de tema; Ziota 2.0.24 en el Fire Stick
