@@ -516,6 +516,7 @@ INSTALADA com.pachi.tv 2.0.25 (versionCode 82) en Fire Stick, 15:18 aprox. -> Su
 PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota 3 de 3, servicio de accesibilidad activo, sin cierres. «Buscar una versión nueva» de Alunara dice que está la última
 FALLA     Fire Stick, «Moverse al ritmo»: Fire OS niega solo el permiso de audio, en 0,1 s y sin mostrar el cartel
 
+<<<<<<< HEAD
 == 2027-01-02, 15:24 a 15:27: permiso de audio para Ziota en el Fire Stick
 CAMBIO    pm grant com.pachi.tv android.permission.RECORD_AUDIO -> granted=true, con el sí de Tade. Para sacarlo: pm revoke com.pachi.tv android.permission.RECORD_AUDIO
 CAMBIO    Ajustes > Complementos > «Moverse al ritmo» prendido
@@ -534,3 +535,17 @@ PRUEBA    reconocer el aire por ADB: «Aire: Kaysun», grados 17 a 30 y apagado.
 FALLA     Alunara se cerró a las 15:27:14, antes de instalar: «packageName should be nonempty», al recibir un botón multimedia (onMediaButtonEvent)
 NOTA      después de instalar, la pantalla que quedó abierta con la tele en reposo es el inicio de Amazon; no se probó qué aparece al prenderla
 PENDIENTE probar la 2.0.26 con la pantalla prendida en las dos teles: temperatura del aire, volumen de la Samsung y «Mi casa»
+=======
+== 2027-01-02, 15:28 a 15:42: Ziota 2.0.28 en el Chromecast (que no pierda a Alunara)
+INSTALADA com.pachi.tv 2.0.28 (versionCode 85) en Chromecast, 15:28 -> Success (estaba la 2.0.26). Compilada con -m speed
+PRUEBA    abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, servicio de accesibilidad activado y sin cierres inesperados
+PRUEBA    Alunara 0.2.6, play desde Ziota, 4 «siguiente» y 2 temas que terminaron solos (15:30 y 15:39): a los 5 y 90 s de cada uno seguían la sesión y el primer plano, con Ziota conectada al servicio. Ningún rechazo ni corte
+NOTA      el corte lo dispara un tema que termina solo: Alunara suelta el primer plano y lo vuelve a pedir. A las 15:08:43 Android lo negó; a las 15:39:22, con Ziota conectada, lo aceptó (PROC_STATE_BTOP)
+PRUEBA    la pausa desde Ziota no cierra a Alunara; a los 70 s Ziota ya no estaba conectada, y al dar play se volvió a conectar
+NOTA      volumen sin tocar (3). Quedó sonando desde las 15:42
+>>>>>>> origin/claude/project-thread-kgumkv
+
+== 2027-01-02, 15:43 a 15:48: música en pantalla con Ziota 2.0.28 en el Chromecast
+MEDICION  con letra y ritmo, la placa de video baja de 14-15 a 11 ms por cuadro. El procesador queda parecido con letra (46 a 52 % de un núcleo) y sube sin letra (de 31-33 a 38-41 %). Los cuadros de más de 33 ms no bajaron
+MEDICION  cuando solo se mueven las barras, los cuadros salen parejos, 30 por segundo. Los temas no fueron los mismos que en la 2.0.24: comparación orientativa
+PRUEBA    el fondo y el resplandor se ven bien. La música quedó en pausa y la tele en reposo
