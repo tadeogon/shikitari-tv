@@ -515,3 +515,9 @@ FALLA     Alunara 0.2.6 en el Chromecast: al cambiar de tema Android no la deja 
 INSTALADA com.pachi.tv 2.0.25 (versionCode 82) en Fire Stick, 15:18 aprox. -> Success (estaba la 2.0.23). Compilada con -m speed
 PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota 3 de 3, servicio de accesibilidad activo, sin cierres. «Buscar una versión nueva» de Alunara dice que está la última
 FALLA     Fire Stick, «Moverse al ritmo»: Fire OS niega solo el permiso de audio, en 0,1 s y sin mostrar el cartel
+
+== 2027-01-02, 15:24 a 15:27: permiso de audio para Ziota en el Fire Stick
+CAMBIO    pm grant com.pachi.tv android.permission.RECORD_AUDIO -> granted=true, con el sí de Tade. Para sacarlo: pm revoke com.pachi.tv android.permission.RECORD_AUDIO
+CAMBIO    Ajustes > Complementos > «Moverse al ritmo» prendido
+PRUEBA    con Alunara sonando, las barras se mueven
+FALLA     Alunara 0.2.6 se cerró al recibir «cmd media_session dispatch pause» por adb (Android 11). No usar ese comando ahí
