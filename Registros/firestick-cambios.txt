@@ -458,3 +458,10 @@ INSTALADA com.pachi.tv 2.0.21 (versionCode 78) en Fire Stick y Chromecast, 13:39
 PRUEBA    las dos teles: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, la voz dice «conectada», servicio de accesibilidad activado y sin cierres inesperados
 PRUEBA    Chromecast con música: las barras no tocan el artista ni los tiempos y el avance coincide (0:29 de 3:23, entre la cuarta y la quinta de 32)
 MEDICION  Chromecast con ritmo y letra, un tramo de 12 s: 44 % de un núcleo, 33 cuadros por segundo, 51 % tarde (mitad en 22 ms, 90 % en 26 ms)
+
+== 2027-01-02, 13:26: Ziota 2.0.23 en el Fire Stick (YouTube Music con Alunara)
+INSTALADA com.pachi.tv 2.0.23 (versionCode 80) en Fire Stick, 13:26 -> Success (estaba la 2.0.21). Compilada con -m speed. El Chromecast sigue en la 2.0.21
+PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi y sin cierres inesperados. El servicio de accesibilidad figuró apagado apenas se instaló y volvió solo
+PRUEBA    Fire Stick: Ajustes > Complementos se ve bien y ofrece «Instalar». No se instaló Alunara. La tele quedó en reposo, como estaba
+NOTA      com.alunara.app está solo en el Chromecast: 0.2.5 (versionCode 205), puesta por ADB el 2027-01-01, 14:13
+PENDIENTE probar Alunara (fila Música, «Buscar una versión nueva», seguir sonando al salir, letra y memoria): el Fire Stick no la tiene y el Chromecast estaba en uso con YouTube
