@@ -98,15 +98,15 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
         barras.invalidate()
     }
 
-    private val conRitmo get() = ajustes.getBoolean(CON_RITMO, false) && Ritmo.permitido(casa)
+    private val conRitmo get() = Ritmo.prendido(casa)
 
     private fun alternarRitmo() {
         if (conRitmo) {
-            ajustes.edit().putBoolean(CON_RITMO, false).apply()
+            Ritmo.prender(casa, false)
             quieta()
         } else {
-            ajustes.edit().putBoolean(CON_RITMO, true).apply()
-            if (!Ritmo.permitido(casa)) return casa.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), PEDIDO_RITMO)
+            Ritmo.prender(casa, true)
+            if (!Ritmo.permitido(casa)) return casa.pedirRitmo()
             if (!ritmo.arrancar()) casa.avisos.decir("Esta tele no deja seguir el ritmo", R.drawable.i_aviso)
         }
         dibujo.refrescarPanel()
@@ -115,8 +115,7 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
 
     /** La persona contestó el cartel del permiso de audio. */
     fun contestaronPermiso() {
-        if (!Ritmo.permitido(casa)) casa.avisos.decir("Sin ese permiso no puedo seguir el ritmo", R.drawable.i_info)
-        else if (!ritmo.arrancar()) casa.avisos.decir("Esta tele no deja seguir el ritmo", R.drawable.i_aviso)
+        if (Ritmo.permitido(casa) && !ritmo.arrancar()) casa.avisos.decir("Esta tele no deja seguir el ritmo", R.drawable.i_aviso)
         dibujo.refrescarPanel()
         dibujo.invalidate()
     }
@@ -408,11 +407,11 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
 
         private fun pista() = when {
             !conLetra -> "Abajo: poner la letra. Arriba: más opciones"
-            canto.isNotEmpty() && musica.posicion() == null -> "La app no dice por dónde va el tema"
+            canto.isNotEmpty() && musica.posicion() == null -> "La app no dice por dónde va el tema. Arriba: más opciones"
             canto.isNotEmpty() -> "Abajo: sacar la letra. Arriba: más opciones"
-            buscando -> "Buscando la letra…"
-            sinRed -> "No pude buscar la letra"
-            else -> "No encontré la letra de este tema"
+            buscando -> "Buscando la letra… Arriba: más opciones"
+            sinRed -> "No pude buscar la letra. Arriba: más opciones"
+            else -> "No encontré la letra de este tema. Arriba: más opciones"
         }
 
         fun leer() {
@@ -644,7 +643,6 @@ class MusicaPantalla(casa: MainActivity) : Capa(casa) {
 
     companion object {
         const val PEDIDO_RITMO = 9
-        private const val CON_RITMO = "musica_ritmo"
         private const val LADO = 296
         private const val ALTO_BARRAS = 32
         private const val VER_LETRA = "musica_letra"

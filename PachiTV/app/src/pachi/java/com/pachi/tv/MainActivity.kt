@@ -328,7 +328,28 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onRequestPermissionsResult(pedido: Int, permisos: Array<out String>, resultado: IntArray) {
         if (pedido == Sistema.PEDIDO_BLUETOOTH) sistema.irABluetooth()
-        if (pedido == MusicaPantalla.PEDIDO_RITMO) capas.firstNotNullOfOrNull { it as? MusicaPantalla }?.contestaronPermiso()
+        if (pedido == MusicaPantalla.PEDIDO_RITMO) {
+            pidiendoRitmo = false
+            if (!Ritmo.permitido(this)) {
+                Ritmo.prender(this, false)
+                avisos.decir(if (SystemClock.uptimeMillis() - pedidoRitmo < 500) "Esta tele no deja pedir el permiso de audio" else "Sin ese permiso no puedo seguir el ritmo", R.drawable.i_info)
+            }
+            capas.firstNotNullOfOrNull { it as? MusicaPantalla }?.contestaronPermiso()
+            (capas.lastOrNull() as? Ajustes)?.refrescar()
+        }
+    }
+
+    /** Cuándo se pidió: el Fire Stick contesta que no en una décima de segundo, sin mostrar el cartel. */
+    private var pedidoRitmo = 0L
+    private var pidiendoRitmo = false
+
+    /** El cartel del permiso de audio lo contesta la persona; la respuesta llega a [onRequestPermissionsResult]. */
+    fun pedirRitmo() {
+        // Con un pedido en camino, Android contesta que no al segundo.
+        if (pidiendoRitmo) return
+        pidiendoRitmo = true
+        pedidoRitmo = SystemClock.uptimeMillis()
+        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MusicaPantalla.PEDIDO_RITMO)
     }
 
     // ---------- Música en pantalla ----------
