@@ -465,3 +465,14 @@ PRUEBA    Fire Stick: abre, el botón Inicio vuelve a Ziota desde los ajustes de
 PRUEBA    Fire Stick: Ajustes > Complementos se ve bien y ofrece «Instalar». No se instaló Alunara. La tele quedó en reposo, como estaba
 NOTA      com.alunara.app está solo en el Chromecast: 0.2.5 (versionCode 205), puesta por ADB el 2027-01-01, 14:13
 PENDIENTE probar Alunara (fila Música, «Buscar una versión nueva», seguir sonando al salir, letra y memoria): el Fire Stick no la tiene y el Chromecast estaba en uso con YouTube
+
+== 2027-01-02, 13:33 a 13:42: Alunara en el Fire Stick, con Ziota 2.0.23
+PRUEBA    instalar desde Ziota (Complementos > YouTube Music > Instalar): «Instalando Alunara…» y a los 12 s el cartel de la tele «Por tu seguridad, la TV no tiene permitido instalar apps desconocidas de esta fuente.» No se aceptó: se salió con Atrás. Android cerró Ziota al salir el cartel (REQUEST_INSTALL_PACKAGES changed) y Ziota volvió sola ofreciendo Instalar / Ahora no
+INSTALADA com.alunara.app 0.2.6 (versionCode 206, armv7a) por ADB, 13:35 -> Success. Bajada de la página de su autor; suma y firma comprobadas
+PRUEBA    Alunara abre como invitado y no pidió permisos. Con las flechas por ADB no se pudo elegir una canción de la lista (se eligió con un toque); falta probarlo con el control
+PRUEBA    al apretar Inicio la música sigue: sonaba a los 30 s y a los 2 min, con el mismo proceso. La pantalla de música salió sola antes de los 15 s, con título, artista, tapa y letra
+PRUEBA    pausa, seguir y siguiente desde la pantalla de música funcionan. En un primer intento la pausa no figuraba a los 2 s; repetida, anduvo en 1 s
+PRUEBA    fila Música: Alunara con su dibujo, legible. Complementos dice «Versión 0.2.6» y «Buscar una versión nueva» contesta «Ya tenés la última versión de Alunara»
+MEDICION  memoria con música: Alunara 82 MB, Ziota 44 MB, disponibles 420 a 455 MB. Al pasar de Alunara a Ziota, Android cerró tres procesos de Amazon que estaban de fondo; ni Alunara ni Ziota se cerraron
+NOTA      volumen sin tocar (15 de 15 fijo por HDMI). Quedó sonando desde las 13:41
+PENDIENTE Chromecast: Ziota 2.0.23 y pasar Alunara de 0.2.5 a 0.2.6 desde Ziota (estaba en uso)
