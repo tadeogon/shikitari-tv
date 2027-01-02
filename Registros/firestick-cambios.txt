@@ -476,3 +476,10 @@ PRUEBA    fila Música: Alunara con su dibujo, legible. Complementos dice «Vers
 MEDICION  memoria con música: Alunara 82 MB, Ziota 44 MB, disponibles 420 a 455 MB. Al pasar de Alunara a Ziota, Android cerró tres procesos de Amazon que estaban de fondo; ni Alunara ni Ziota se cerraron
 NOTA      volumen sin tocar (15 de 15 fijo por HDMI). Quedó sonando desde las 13:41
 PENDIENTE Chromecast: Ziota 2.0.23 y pasar Alunara de 0.2.5 a 0.2.6 desde Ziota (estaba en uso)
+
+== 2027-01-02, 13:30 a 14:25: mediciones del Fire Stick con Ziota 2.0.23 (no se instaló ni se cambió nada)
+MEDICION  menú, 30 flechas: 592 cuadros, 3 tarde. Botón Inicio desde los ajustes de Wi-Fi: 274 a 375 ms. Quieta en el inicio: 0 cuadros en 20 s
+MEDICION  música en pantalla con Alunara: 1632 cuadros en 80 s, 1 tarde. Ziota usa 16 a 20 % de un núcleo con letra y 8 % sin letra (ritmo apagado, sin medir)
+PRUEBA    la música en pantalla aparece sola a los 10 u 11 segundos, 2 de 2. Con Spotify no se probó
+MEDICION  memoria: 404 a 430 MB disponibles de 1670, intercambio 84 a 91 % usado. Ziota 34 a 51 MB
+NOTA      el servicio de audio de Fire OS gasta 12 a 13 % de un núcleo sin nada sonando. Causa desconocida
