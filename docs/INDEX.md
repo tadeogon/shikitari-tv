@@ -35,7 +35,10 @@ Paquete de los dos: `com/pachi/tv/`. Cómo se ve Ziota y por qué: `docs/DISENO.
 | `Menu.kt`, `Opciones.kt`, `Avisos.kt` | Menú de la izquierda, menú de una app (mantener OK), avisos cortos |
 | `Centro.kt` | Centro de Control: Wi-Fi, volumen, Mi casa, PC, notificaciones, dormir |
 | `MiCasa.kt` | Los aparatos de la casa: lista guardada, estado, órdenes, botones infrarrojos |
+| `CasaPantalla.kt` | La pantalla «Mi casa»: aire, aparatos y botones en fichas, cambiarlas de lugar, y la que aprende las temperaturas |
 | `MiCasaMenus.kt` | Los menús de «Mi casa» y la pantalla del QR de Smart Life |
+| `Aire.kt` | El aire: reconocer el modelo (`assets/aires.bin` y tablas de SmartIR), temperaturas, prender y apagar |
+| `SamsungTv.kt` | Volumen de la tele Samsung por Wi-Fi, con permiso propio (parecida a la del instalador). Las teclas del control entran por `InicioService.kt` |
 | `TuyaNube.kt` | Cuenta de Smart Life (QR, aparatos y claves, órdenes por internet) |
 | `TuyaLocal.kt` | Foco y enchufes por el Wi-Fi de casa (Tuya 3.1 a 3.5) |
 | `Compartir.kt` | Las teles se pasan solas los botones del BroadLink |
@@ -103,6 +106,7 @@ Código: `MiLauncherTV/app/src/main/java/com/milauncher/tv/` (`MainActivity.kt`,
 ## Teles y documentación
 | Dónde | Qué |
 |---|---|
+| `PachiTV/aire/armar.py` | Arma `assets/aires.bin`, para reconocer el aire por un botón. Correrlo solo si se cambia la versión de SmartIR en `Aire.kt` |
 | `PachiTV/series/armar.py` | Arma `assets/series.bin`, las 8.500 series que se pueden recomendar. Correrlo antes de cada versión para sumar las nuevas |
 | `PachiTV/medir/cuadros.sh` | Mide en una tele de verdad cuántos cuadros llegan a tiempo y en qué se va cada uno (cómo usarlo, arriba en el archivo) |
 | `PachiTV/medir/inicio.sh` | Mide en una tele de verdad qué pasa al apretar Inicio: cuánto tarda en salir Ziota y si llega a verse la pantalla de la tele |

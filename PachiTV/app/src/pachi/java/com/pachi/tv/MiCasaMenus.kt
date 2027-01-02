@@ -17,61 +17,26 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
-/** Los menús de «Mi casa»: aparatos de Smart Life y control infrarrojo. Lo que hacen está en [MiCasa]. */
+/** Los menús de «Mi casa»: aparatos de Smart Life, botones del BroadLink y el aire. Se abren desde [CasaPantalla]; lo que hacen está en [MiCasa] y [Aire]. */
 class MiCasaMenus(private val casa: MainActivity, private val ancla: RectF?) {
-
-    fun abrir() {
-        var mirando = true
-        var menu: Opciones? = null
-        fun lista(): List<Opcion> {
-            val l = ArrayList<Opcion>()
-            val aparatos = MiCasa.lista(casa)
-            for (a in aparatos) {
-                val si = MiCasa.prendido(a)
-                val detalle = when { si != null -> if (si) "Prendido" else "Apagado"; mirando && MiCasa.estado(a) == null -> "Mirando…"; else -> "Sin conexión" }
-                l += Opcion(a.nombre, if (a.esFoco) R.drawable.i_foco else R.drawable.i_enchufe, detalle, queda = !a.esFoco && !a.deCuidado) {
-                    when {
-                        si == null -> casa.avisos.decir(if (mirando) "Todavía estoy mirando cómo está" else "${a.nombre} no contesta. Fijate si tiene corriente y Wi-Fi.", R.drawable.i_info)
-                        a.esFoco -> foco(a)
-                        a.deCuidado -> confirmar(a, !si)
-                        else -> ordenar(a, mapOf(a.llave to !si), a.nombre + if (si) ", apagado" else ", prendido") { refrescar(menu, ::lista) }
-                    }
-                }
-            }
-            if (aparatos.isEmpty()) l += Opcion("Conectar Smart Life", R.drawable.i_casa) { pedirCodigo() }
-            l += Opcion("Control infrarrojo", R.drawable.i_control) { infrarrojo() }
-            if (aparatos.isNotEmpty()) l += Opcion("Configurar", R.drawable.i_ajustes) { configurar() }
-            return l
-        }
-        val m = Opciones(casa, ancla, "Mi casa", lista(), if (MiCasa.lista(casa).isEmpty()) "Para manejar desde acá el foco y los enchufes, conectá tu cuenta de Smart Life." else null, ancho = 400)
-        menu = m
-        casa.poner(m)
-        atras("casa-mirar") {
-            MiCasa.mirar(casa) { casa.runOnUiThread { refrescar(m, ::lista) } }
-            mirando = false
-            casa.runOnUiThread { refrescar(m, ::lista) }
-        }
-    }
-
-    private fun refrescar(m: Opciones?, lista: () -> List<Opcion>) { if (m != null && casa.arribaDeTodo(m)) m.actualizar(lista()) }
 
     private fun atras(nombre: String, hacer: () -> Unit) = Thread(hacer, nombre).start()
 
-    private fun ordenar(a: Aparato, valores: Map<String, Any>, bien: String, despues: () -> Unit = {}) = atras("casa-orden") {
+    fun ordenar(a: Aparato, valores: Map<String, Any>, bien: String) = atras("casa-orden") {
         val ok = try { MiCasa.poner(casa, a, valores); true } catch (e: Exception) { false }
         casa.runOnUiThread {
             casa.avisos.decir(if (ok) bien else "${a.nombre} no contestó", if (ok) R.drawable.i_check else R.drawable.i_aviso)
-            if (ok) despues()
+            cambio()
         }
     }
 
-    private fun confirmar(a: Aparato, si: Boolean) = casa.poner(Opciones(casa, ancla, a.nombre, listOf(
+    fun confirmar(a: Aparato, si: Boolean) = casa.poner(Opciones(casa, ancla, a.nombre, listOf(
         // Primero la que no cambia nada: así dos OK seguidos no lo prenden.
         Opcion("Dejarlo como está", R.drawable.i_cerrar) {},
         Opcion(if (si) "Prender" else "Apagar", R.drawable.i_enchufe) { ordenar(a, mapOf(a.llave to si), a.nombre + if (si) ", prendido" else ", apagado") },
     ), if (si) "Está apagado." else "Está prendido."))
 
-    private fun foco(a: Aparato) {
+    fun foco(a: Aparato) {
         val si = MiCasa.prendido(a) == true
         val l = ArrayList<Opcion>()
         l += Opcion(if (si) "Apagar" else "Prender", R.drawable.i_foco) { ordenar(a, mapOf(a.llave to !si), a.nombre + if (si) ", apagada" else ", prendida") }
@@ -92,10 +57,17 @@ class MiCasaMenus(private val casa: MainActivity, private val ancla: RectF?) {
 
     // ---------- Smart Life ----------
 
-    private fun configurar() = casa.poner(Opciones(casa, ancla, "Configurar", listOf(
+    fun configurar() = casa.poner(Opciones(casa, ancla, "Configurar", listOfNotNull(
+        Opcion("Aire", R.drawable.i_nieve) { delAire() },
+        if (!Sistema.esFireTv) null else SamsungTv.de(casa).let { s ->
+            Opcion("Volumen de la tele por Wi-Fi", R.drawable.i_volumen_lleno, if (s.usar) "Sí" else "No") {
+                s.usar = !s.usar
+                casa.avisos.decir(if (s.usar) "El volumen va a la tele por el Wi-Fi" else "El volumen va por el control, como siempre", R.drawable.i_volumen_lleno)
+            }
+        },
         Opcion("Actualizar los aparatos", R.drawable.i_reiniciar) { traer() },
         Opcion("Volver a conectar Smart Life", R.drawable.i_casa) { pedirCodigo() },
-        Opcion("Olvidar Smart Life", R.drawable.i_basura, peligro = true) { MiCasa.olvidar(casa); casa.avisos.decir("Listo, esta tele ya no maneja tus aparatos", R.drawable.i_check) },
+        Opcion("Olvidar Smart Life", R.drawable.i_basura, peligro = true) { MiCasa.olvidar(casa); casa.avisos.decir("Listo, esta tele ya no maneja tus aparatos", R.drawable.i_check); cambio() },
     )))
 
     private fun traer() {
@@ -104,12 +76,12 @@ class MiCasaMenus(private val casa: MainActivity, private val ancla: RectF?) {
             val n = try { MiCasa.traer(casa) } catch (e: Exception) { -1 }
             casa.runOnUiThread {
                 casa.avisos.decir(when (n) { -1 -> "No pude hablar con Smart Life"; 0 -> "No encontré aparatos para prender o apagar"; 1 -> "Listo, 1 aparato"; else -> "Listo, $n aparatos" }, if (n > 0) R.drawable.i_check else R.drawable.i_aviso)
-                if (n > 0) abrir()
+                if (n > 0) cambio()
             }
         }
     }
 
-    private fun pedirCodigo() = escribir("Código de usuario", "En la app Smart Life del celular: Yo, la ruedita de arriba, Cuenta y seguridad, Código de usuario.") { codigo ->
+    fun pedirCodigo() = escribir("Código de usuario", "En la app Smart Life del celular: Yo, la ruedita de arriba, Cuenta y seguridad, Código de usuario.") { codigo ->
         casa.avisos.decir("Pidiendo el QR…", R.drawable.i_casa)
         atras("casa-qr") {
             val r = try { Result.success(TuyaNube.pedirQr(codigo)) } catch (e: Exception) { Result.failure(e) }
@@ -139,36 +111,28 @@ class MiCasaMenus(private val casa: MainActivity, private val ancla: RectF?) {
 
     // ---------- Infrarrojo ----------
 
-    private fun infrarrojo() {
-        val compartir = Compartir.de(casa)
-        var menu: Opciones? = null
-        fun lista(): List<Opcion> {
-            val botones = MiCasa.botones(casa)
-            val l = botones.mapTo(ArrayList()) { b ->
-                Opcion(b.nombre, R.drawable.i_control, queda = true) {
-                    atras("casa-ir") { if (!MiCasa.apretar(b)) casa.runOnUiThread { casa.avisos.decir("No encuentro el BroadLink. Fijate si está enchufado y en el mismo Wi-Fi.", R.drawable.i_aviso) } }
-                }
+    fun agregar() = escribir("Nombre del botón", "Por ejemplo: Tele prender, Ventilador velocidad.", ::aprender)
+
+    fun apretar(b: BotonIr) = atras("casa-ir") { if (!MiCasa.apretar(b)) casa.runOnUiThread { casa.avisos.decir(SIN_EMISOR, R.drawable.i_aviso) } }
+
+    /** Lo que se puede hacer con un botón al mantener OK. [mover] lo agarra para cambiarlo de lugar. */
+    fun delBoton(b: BotonIr, mover: () -> Unit) = casa.poner(Opciones(casa, ancla, b.nombre, listOf(
+        Opcion("Cambiar de lugar", R.drawable.i_mover) { mover() },
+        Opcion("Cambiar el nombre", R.drawable.i_etiqueta) {
+            escribir("Nombre nuevo", "Ahora se llama ${b.nombre}.") { n ->
+                if (MiCasa.botones(casa).any { it.nombre == n }) casa.avisos.decir("Ya hay uno que se llama así", R.drawable.i_aviso)
+                else { MiCasa.agregarBoton(casa, n, b.datos); MiCasa.borrarBoton(casa, b.nombre); cambio() }
             }
-            l += Opcion("Agregar un botón", R.drawable.i_mover) { escribir("Nombre del botón", "Por ejemplo: Aire frío 24, Tele prender.", ::aprender) }
-            if (botones.isNotEmpty()) l += Opcion("Borrar un botón", R.drawable.i_basura, sigue = true) {
-                menu?.seguir("¿Cuál borro?", MiCasa.botones(casa).map { b -> Opcion(b.nombre, R.drawable.i_basura, peligro = true) { MiCasa.borrarBoton(casa, b.nombre); casa.avisos.decir("Borrado: ${b.nombre}", R.drawable.i_check); infrarrojo() } }, "Se borra en todas tus teles.")
-            }
-            return l
-        }
-        val m = Opciones(casa, ancla, "Control infrarrojo", lista(), if (MiCasa.botones(casa).isEmpty()) "El BroadLink aprende los botones de tus controles y después los repite desde cualquiera de tus teles." else null)
-        menu = m
-        casa.poner(m)
-        // Trae lo que se haya agregado o borrado en la otra tele, y le pasa lo de esta.
-        compartir.alCambiar = { casa.runOnUiThread { refrescar(m, ::lista) } }
-        compartir.saludar()
-    }
+        },
+        Opcion("Borrar", R.drawable.i_basura, peligro = true) { MiCasa.borrarBoton(casa, b.nombre); casa.avisos.decir("Borrado de todas tus teles: ${b.nombre}", R.drawable.i_check); cambio() },
+    )))
 
     private fun aprender(nombre: String) {
         casa.avisos.fijar("Buscando el BroadLink…", R.drawable.i_control)
         atras("casa-aprender") {
             val e = try { MiCasa.emisor() } catch (x: Exception) { null }
             val (texto, bien) = when {
-                e == null -> "No encuentro el BroadLink. Fijate si está enchufado y en el mismo Wi-Fi." to false
+                e == null -> SIN_EMISOR to false
                 e.bloqueado -> "En la app de BroadLink, apagá «Bloquear dispositivo»." to false
                 else -> {
                     casa.runOnUiThread { casa.avisos.fijar("Apuntá el control al BroadLink y apretá el botón una vez", R.drawable.i_control) }
@@ -177,9 +141,57 @@ class MiCasaMenus(private val casa: MainActivity, private val ancla: RectF?) {
                     else { MiCasa.agregarBoton(casa, nombre, b); "Aprendido: $nombre" to true }
                 }
             }
-            casa.runOnUiThread { casa.avisos.soltar(); casa.avisos.decir(texto, if (bien) R.drawable.i_check else R.drawable.i_aviso); if (bien) infrarrojo() }
+            casa.runOnUiThread { casa.avisos.soltar(); casa.avisos.decir(texto, if (bien) R.drawable.i_check else R.drawable.i_aviso); if (bien) cambio() }
         }
     }
+
+    // ---------- El aire ----------
+
+    fun delAire() {
+        val sabe = Aire.grados(casa).isNotEmpty()
+        val l = ArrayList<Opcion>()
+        if (sabe) {
+            l += Opcion("Prender en ${Aire.puesto(casa)}°", R.drawable.i_nieve) { pedirAire(Aire.puesto(casa)!!) }
+            if (Aire.sabeApagar(casa)) l += Opcion("Apagar", R.drawable.i_cerrar) { apagarAire() }
+        }
+        if (MiCasa.botones(casa).isNotEmpty()) l += Opcion(if (sabe) "Reconocerlo de nuevo" else "Reconocer mi aire", R.drawable.i_reiniciar) { reconocer() }
+        l += Opcion("Enseñarle las temperaturas", R.drawable.i_control) { ensenar() }
+        if (sabe) l += Opcion("Olvidar este aire", R.drawable.i_basura, peligro = true) { Aire.olvidar(casa); cambio() }
+        casa.poner(Opciones(casa, ancla, "Aire", l, if (sabe) null else "Ziota puede reconocer tu aire por los botones que ya le enseñaste al BroadLink, o aprender cada temperatura de tu control.", ancho = 360))
+    }
+
+    fun pedirAire(n: Int) = atras("casa-aire") { contarAire(Aire.pedir(casa, n)) }
+    fun apagarAire() = atras("casa-aire") { contarAire(Aire.apagar(casa)) }
+    private fun contarAire(ok: Boolean) = casa.runOnUiThread { if (!ok) casa.avisos.decir(SIN_EMISOR, R.drawable.i_aviso); cambio() }
+
+    /** [callado]: lo intenta sola al abrir la pantalla, y si no lo encuentra no molesta. */
+    fun reconocer(callado: Boolean = false) {
+        if (!callado) casa.avisos.fijar("Buscando tu aire…", R.drawable.i_nieve)
+        atras("casa-reconocer") {
+            val r = try { Result.success(Aire.reconocer(casa, MiCasa.botones(casa))) } catch (e: Exception) { Result.failure(e) }
+            val m = r.getOrNull()
+            if (m != null) Aire.guardar(casa, m.codigos)
+            casa.runOnUiThread {
+                if (!callado) casa.avisos.soltar()
+                when {
+                    m != null -> { casa.avisos.decir("Reconocí tu aire: ${m.marca}. Probá cambiar la temperatura.", R.drawable.i_check); cambio() }
+                    callado -> {}
+                    r.isFailure -> casa.avisos.decir("No pude buscarlo. Revisá internet y probá de nuevo.", R.drawable.i_aviso)
+                    else -> casa.avisos.decir("No lo conozco. Elegí «Enseñarle las temperaturas».", R.drawable.i_info)
+                }
+            }
+        }
+    }
+
+    /** Aprende las temperaturas de a una, subiendo con el control del aire. Lo aprendido hasta que se corta sirve igual. */
+    private fun ensenar() = casa.poner(Opciones(casa, null, "Enseñarle las temperaturas", listOf(
+        Opcion("Ya está, empezar", R.drawable.i_check) { casa.poner(PantallaAprender(casa) { cambio() }) },
+        Opcion("Ahora no", R.drawable.i_cerrar) {},
+    ), "Andá con el control del aire cerca del BroadLink. Prendelo en frío y dejalo en ${PantallaAprender.DESDE - 1}°. Después vas a ir subiendo de a un grado, hasta ${PantallaAprender.HASTA}°.", ancho = 420))
+
+    private fun cambio() = casa.runOnUiThread { CasaPantalla.abierta?.armar() }
+
+    private companion object { const val SIN_EMISOR = "No encuentro el BroadLink. Fijate si está enchufado y en el mismo Wi-Fi." }
 }
 
 /** El QR que se escanea con la app Smart Life. Se cierra solo cuando lo aceptan. */

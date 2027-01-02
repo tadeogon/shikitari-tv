@@ -424,13 +424,14 @@ class MainActivity : Activity() {
             nueva,
             if (musica.hay) Opcion("Música en pantalla", R.drawable.i_musica) { abrirMusica() } else null,
             Opcion("Centro de control", R.drawable.i_control) { abrirCentro() },
-            Opcion("Mi casa", R.drawable.i_casa) { MiCasaMenus(this, null).abrir() },
+            Opcion("Mi casa", R.drawable.i_casa) { abrirCasa() },
             Opcion("Computadoras", R.drawable.i_pc) { menuPcs(null) },
             Opcion("Ajustes", R.drawable.i_ajustes) { abrirAjustes() },
         )))
     }
 
     fun abrirCentro() = poner(Centro(this))
+    fun abrirCasa(desdeElCentro: Boolean = false) = poner(CasaPantalla(this, desdeElCentro))
     fun abrirAjustes(seccion: String? = null) = poner(Ajustes(this, seccion))
     fun abrirAbiertas() = poner(Abiertas(this))
     fun verProtector() = startActivity(Intent(this, ProtectorActivity::class.java))

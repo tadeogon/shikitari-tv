@@ -67,7 +67,7 @@ class Centro(casa: MainActivity) : Capa(casa) {
         poner(f++, 2, 2, Modulo("Bluetooth", R.drawable.i_bluetooth_lleno, { Sistema.bluetooth(casa) }, { if (Sistema.bluetooth(casa)) "Prendido" else "Apagado" }) { casa.sistema.bluetooth() })
         poner(f, 0, 3, Volumen())
         poner(f++, 3, 1, Modulo("Salida", R.drawable.i_auriculares, { false }, null) { casa.sistema.sonido() })
-        poner(f, 0, 2, Modulo("Mi casa", R.drawable.i_casa, { false }, { cuantosAparatos() }) { MiCasaMenus(casa, lugarDelElegido()).abrir() })
+        poner(f, 0, 2, Modulo("Mi casa", R.drawable.i_casa, { false }, { cuantosAparatos() }) { casa.abrirCasa(desdeElCentro = true) })
         poner(f, 2, 1, Modulo("PC", R.drawable.i_pc, { false }, null) { casa.menuPcs(lugarDelElegido()) })
         poner(f++, 3, 1, Modulo("Memoria", R.drawable.i_memoria_lleno, { false }, null) { casa.abrirAbiertas() })
         poner(f, 0, 1, Modulo("Dormir", R.drawable.i_dormir_lleno, { Dormir.activo }, null, { if (Dormir.activo) Dormir.falta() else "Dormir" }) { casa.menuDormir(lugarDelElegido()) })
@@ -81,7 +81,7 @@ class Centro(casa: MainActivity) : Capa(casa) {
         if (isAttachedToWindow) post { if (casa.arribaDeTodo(this)) marcar() }
     }
 
-    private fun cuantosAparatos() = when (val n = MiCasa.lista(context).size) { 0 -> "Sin conectar"; 1 -> "1 aparato"; else -> "$n aparatos" }
+    private fun cuantosAparatos() = if (Aire.prendido(context)) "Aire en ${Aire.puesto(context)}°" else when (val n = MiCasa.lista(context).size) { 0 -> "Luces, aire y más"; 1 -> "1 aparato"; else -> "$n aparatos" }
 
     /** Un botón del centro. Ancho: ícono y dos textos; angosto: ícono y nombre abajo. */
     private inner class Modulo(
@@ -122,6 +122,7 @@ class Centro(casa: MainActivity) : Capa(casa) {
 
     /** El volumen: el módulo entero es la barra. Con izquierda y derecha se cambia. */
     private inner class Volumen : Base("Volumen") {
+        private val samsung = SamsungTv.de(casa)
         private val dibujo = casa.getDrawable(R.drawable.i_volumen_lleno)!!.mutate()
         private val mudo = casa.getDrawable(R.drawable.i_silencio)!!.mutate()
         private val tope = max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
@@ -141,22 +142,46 @@ class Centro(casa: MainActivity) : Capa(casa) {
 
         /** true si se ocupó de la flecha. */
         fun cambiar(paso: Int): Boolean {
-            if (audio.isVolumeFixed) return false
+            if (audio.isVolumeFixed && !samsung.sirve()) return false
             val antes = leer()
             audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (paso > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
             if (leer() != antes) ajeno = false // cambió: el número sí es el que se escucha
             else if (!Sistema.suenaPorBluetooth(audio)) {
                 // Había lugar para cambiar y no cambió: el número no es el que se escucha, así que no se muestra.
                 if (antes != if (paso > 0) tope else 0) ajeno = true
+                if (samsung.sirve()) { porWifi(paso); return true }
                 // Con el sonido saliendo por la tele (HDMI), Android no deja tocar su volumen: se manda la tecla de
                 // volumen como si fuera el control, y el Fire Stick se la pasa a la tele.
-                val tecla = if (paso > 0) KeyEvent.KEYCODE_VOLUME_UP else KeyEvent.KEYCODE_VOLUME_DOWN
-                audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, tecla))
-                audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, tecla))
+                comoElControl(paso)
             }
             releer()
             postDelayed({ releer() }, 250)
             return true
+        }
+
+        private fun comoElControl(paso: Int) {
+            val tecla = if (paso > 0) KeyEvent.KEYCODE_VOLUME_UP else KeyEvent.KEYCODE_VOLUME_DOWN
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, tecla))
+            audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, tecla))
+        }
+
+        /** Derecho a la tele Samsung. Si no hay una en casa, como siempre. */
+        private fun porWifi(paso: Int) {
+            val primera = !samsung.yaDioPermiso()
+            if (primera) casa.avisos.fijar("Buscando tu tele…", R.drawable.i_tele)
+            samsung.apretar(if (paso > 0) "KEY_VOLUP" else "KEY_VOLDOWN", alPedir = {
+                casa.runOnUiThread { casa.avisos.fijar("Mirá la tele: elegí Permitir para «Ziota»", R.drawable.i_tele) }
+            }) { fin ->
+                casa.runOnUiThread {
+                    if (primera) casa.avisos.soltar()
+                    invalidate()
+                    when (fin) {
+                        SamsungTv.Fin.BIEN -> if (primera) casa.avisos.decir("Listo, el volumen va derecho a la tele", R.drawable.i_check)
+                        SamsungTv.Fin.SIN_PERMISO -> casa.avisos.decir("La tele no dio permiso. Probá de nuevo y elegí Permitir.", R.drawable.i_aviso)
+                        else -> { comoElControl(paso); if (!primera) casa.avisos.decir("La tele no contestó por el Wi-Fi", R.drawable.i_aviso) }
+                    }
+                }
+            }
         }
 
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {

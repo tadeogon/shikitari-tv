@@ -18,13 +18,14 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 
 /**
- * Dos trabajos:
+ * Tres trabajos:
  *  1. El botón Inicio trae a Ziota, sin reemplazar la pantalla de la tele. Hay tres caminos, del mejor al último:
  *     - Quedarse con el botón: Ziota sale sola y la pantalla de la tele ni se entera (Google TV).
  *     - Adelantarse: el sistema abre la suya y Ziota sale un instante después, antes de que llegue a dibujarse
  *       (Fire TV, donde el botón no llega hasta acá pero el registro del sistema lo cuenta).
  *     - El de siempre: esperar a ver la pantalla de Google o de Amazon y taparla.
  *  2. Botones remapeados: si un botón del control está asignado a otra app, se atrapa antes de que llegue al sistema.
+ *  3. El volumen del control del Fire Stick va a la tele Samsung por el Wi-Fi, sin apuntarle ([SamsungTv]).
  */
 class InicioService : AccessibilityService() {
 
@@ -41,6 +42,7 @@ class InicioService : AccessibilityService() {
         Voz.conServicio = true
         Voz.arrancar(this)
         Compartir.de(this).saludar()
+        SamsungTv.de(this).preparar()
         // Ziota se acaba de actualizar sola y Android la cerró: se vuelve a mostrar.
         if (Actualizar.hayQueVolver(this)) volver.run()
         // Solo en Fire TV: ahí los botones de apps no pasan por onKeyEvent (ver Botones.destinoFire).
@@ -197,10 +199,43 @@ class InicioService : AccessibilityService() {
     override fun onKeyEvent(event: KeyEvent): Boolean {
         principal.removeCallbacks(volver)
         if (event.keyCode == KeyEvent.KEYCODE_HOME) return botonInicio(event)
-        val destino = Botones.destino(this, event.keyCode) ?: return false
+        val destino = Botones.destino(this, event.keyCode) ?: return volumen(event)
         // Se atrapan el "apretar" y el "soltar"; la app se abre al soltar, una sola vez.
         if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0) abrir(destino)
         return true
+    }
+
+    // ---------- El volumen de la tele Samsung, por el Wi-Fi ----------
+
+    private var teclaVolumen: String? = null
+    private val repetir = object : Runnable {
+        override fun run() {
+            SamsungTv.de(this@InicioService).apretar(teclaVolumen ?: return)
+            principal.postDelayed(this, 130)
+        }
+    }
+
+    /** Devuelve si Ziota se queda con la tecla. Si la tele no dio permiso o no contesta, sigue su camino de siempre (infrarrojo). */
+    private fun volumen(e: KeyEvent): Boolean {
+        val tecla = when (e.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> "KEY_VOLUP"
+            KeyEvent.KEYCODE_VOLUME_DOWN -> "KEY_VOLDOWN"
+            KeyEvent.KEYCODE_VOLUME_MUTE -> "KEY_MUTE"
+            else -> return false
+        }
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+            principal.removeCallbacks(repetir)
+            val s = SamsungTv.de(this)
+            teclaVolumen = if (s.lista()) tecla else { s.preparar(); null }
+            if (teclaVolumen != null) {
+                s.apretar(tecla)
+                if (tecla != "KEY_MUTE") principal.postDelayed(repetir, 420)
+            }
+        }
+        // Lo que se decide al apretarla vale también al soltarla.
+        val mia = teclaVolumen != null
+        if (e.action == KeyEvent.ACTION_UP) { principal.removeCallbacks(repetir); teclaVolumen = null }
+        return mia
     }
 
     private fun abrir(paquete: String) {

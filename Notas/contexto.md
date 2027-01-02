@@ -55,6 +55,13 @@ adb: `C:\Android\sdk\platform-tools\adb.exe` (en bash: `export MSYS_NO_PATHCONV=
 
 ## Mi casa (Ziota 2.0.13)
 - Centro de control > **Mi casa**: foco y enchufes de Smart Life, y botones del BroadLink RM mini 3.
+- Desde la 2.0.26 es una pantalla: aire arriba, aparatos y botones en fichas. Mantener OK abre las opciones; «Cambiar de lugar» las mueve (cada tele guarda su orden).
+- **Aire:** un control de aire manda todo junto (modo, grados, ventilador), por eso repetir «subir» no sube. `Aire.kt` reconoce el modelo por los botones
+  ya enseñados (SmartIR, 388 modelos) o aprende de 18 a 28 grados uno por uno. Los códigos y la última temperatura viajan entre las teles como botones `aire#…`.
+  El aire no contesta: lo que muestra Ziota es lo último que mandó. Solo frío por ahora.
+- **Volumen de la Samsung:** las teclas de volumen del control del Fire Stick le llegan por Bluetooth (2/1/2027, `dumpsys audio`: «Amazon Fire TV Remote»), así que
+  `InicioService` las atrapa y las manda por Wi-Fi, solo si la tele ya dio permiso y contesta. Si no, siguen por infrarrojo. Se apaga en Mi casa > Configurar.
+- Desde la consola también: `aire` y `volumen` en `Puente.kt`.
 - Smart Life se vincula una vez por tele con un QR (código de usuario + escanear). Usa el permiso público de Home Assistant; si Tuya lo
   cortara, lo ya vinculado sigue andando por el Wi-Fi mientras no se vuelva a vincular el aparato.
 - Las órdenes van por el Wi-Fi de casa; si el aparato no contesta, por internet. Las claves quedan solo en la tele.

@@ -25,6 +25,8 @@ import java.util.zip.ZipOutputStream
  *   content call … --method vincular --arg <código de usuario de Smart Life>      (devuelve lo que va en el QR)
  *   content call … --method casa      (los aparatos de «Mi casa» y cómo están)
  *   content call … --method casaPoner --arg '{"nombre":"…","prender":true}'      (devuelve «wifi», «internet» o «mal»)
+ *   content call … --method aire [--arg reconocer | apagar | 24]      (cómo está el aire y los botones que aprendió el BroadLink)
+ *   content call … --method volumen --arg subir|bajar      (la tele Samsung por el Wi-Fi)
  */
 class Puente : ContentProvider() {
 
@@ -77,6 +79,27 @@ class Puente : ContentProvider() {
                 MiCasa.prender(c, MiCasa.lista(c).single { it.nombre == o.getString("nombre") }, o.getBoolean("prender"))
             } catch (e: Exception) {
                 "mal"
+            }
+            "aire" -> try {
+                when (arg) {
+                    null -> {}
+                    "reconocer" -> Aire.reconocer(c, MiCasa.botones(c))?.let { Aire.guardar(c, it.codigos); Log.i("Ziota", "Aire: ${it.marca}") }
+                    "apagar" -> check(Aire.apagar(c))
+                    else -> check(Aire.pedir(c, arg.toInt()))
+                }
+                JSONObject().put("grados", JSONArray(Aire.grados(c))).put("puesto", Aire.puesto(c) ?: JSONObject.NULL).put("prendido", Aire.prendido(c)).put("apaga", Aire.sabeApagar(c))
+                    .put("botones", JSONObject(MiCasa.botones(c).associate { it.nombre to android.util.Base64.encodeToString(it.datos, android.util.Base64.NO_WRAP) })).toString()
+            } catch (e: Exception) {
+                "mal: ${e.message}"
+            }
+            // La primera vez la tele pregunta en la pantalla si deja: lo contesta la persona.
+            "volumen" -> {
+                val s = SamsungTv.de(c)
+                if (!s.sirve()) "no hace falta" else {
+                    val fin = java.util.concurrent.SynchronousQueue<SamsungTv.Fin>()
+                    s.apretar(if (arg == "bajar") "KEY_VOLDOWN" else "KEY_VOLUP") { fin.offer(it, 1, java.util.concurrent.TimeUnit.SECONDS) }
+                    fin.poll(50, java.util.concurrent.TimeUnit.SECONDS)?.name ?: "ocupado"
+                }
             }
             else -> return null
         }
