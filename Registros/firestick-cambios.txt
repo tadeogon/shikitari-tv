@@ -498,3 +498,11 @@ PRUEBA    abre, el botón Inicio vuelve a Ziota desde los ajustes de Wi-Fi, serv
 FALLA     Alunara 0.2.5: cambió el tema con Ziota adelante y Android no la dejó seguir en primer plano (14:48:11, ForegroundServiceStartNotAllowedException); a las 14:49:10 «Stopping service due to app idle». Siguió sonando sin sesión y Ziota mostró el Spotify pausado
 NOTA      la prueba se cortó a las 14:52: alguien estaba usando el control y las teclas se mezclaron. Se abrieron la tienda y Spotify; no se instaló nada
 PENDIENTE «Buscar una versión nueva» con la 2.0.24, Alunara 0.2.6 en el Chromecast y repetir los cambios de tema; Ziota 2.0.24 en el Fire Stick
+
+== 2027-01-02, 14:54 a 15:03: Ziota 2.0.24 y Alunara 0.2.6 en el Chromecast
+PRUEBA    «Buscar una versión nueva» con la 0.2.5: «Buscando Alunara…», «Instalando Alunara…» y a los 15 s el cartel «Por tu seguridad, de momento tu televisor no puede instalar aplicaciones desconocidas de esta fuente. Puedes cambiarlo en Ajustes.» No se aceptó: con Atrás, Ziota dijo «Alunara no se instaló: quedó cancelado.»
+INSTALADA com.alunara.app 0.2.6 (versionCode 206, armv7a) por ADB, 14:55 -> Success (estaba la 0.2.5). Suma comprobada. Complementos dice «Versión 0.2.6» al volver a entrar en la sección
+PRUEBA    con Ziota adelante, tres cambios con «siguiente» (14:56:41, 14:58:13 y 14:59:46) y uno al terminar solo un tema (15:01): a los 5 y a los 90 s seguía la sesión, isForeground=true y sin avisos de ForegroundServiceStartNotAllowed ni app idle. La falla de la 0.2.5 (fin de tema, 14:48) no se repitió
+PRUEBA    «Moverse al ritmo» recibe sonido con el volumen en 3 y las barras se mueven
+NOTA      la música quedó en pausa y la tele en reposo, 15:03
+PENDIENTE Fire Stick: sigue en Ziota 2.0.23; va directo a la 2.0.25
