@@ -45,4 +45,5 @@ de después usa la misma palabra. Los errores dicen qué pasó y qué hacer. Nad
 ## De otros
 - Letras: Zalando Sans, licencia OFL (`docs/licencias/zalando-sans-OFL.txt`).
 - Íconos: Phosphor, licencia MIT (`docs/licencias/phosphor-iconos-MIT.txt`).
+- Códigos de aires acondicionados: SmartIR, licencia MIT (`docs/licencias/smartir-MIT.txt`).
 - Los logos de las apps son de sus dueños.

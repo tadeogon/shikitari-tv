@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 class CasaPantalla(casa: MainActivity, private val desdeElCentro: Boolean) : Capa(casa) {
 
     private val titulo = casa.texto("Mi casa", 26f, Letra.Tipo.TITULO)
-    private val ayuda = casa.texto("Mantené OK para ver más opciones", 14f, color = Tono.TENUE)
+    private val ayuda = casa.texto("Mantené OK para opciones", 14f, color = Tono.TENUE)
     private val columna = Columna(casa).apply { aire = dp(30) }
     private val compartir = Compartir.de(casa)
     private var mirando = true
